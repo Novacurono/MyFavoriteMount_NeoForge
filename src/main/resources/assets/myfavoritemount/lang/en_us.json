@@ -1,0 +1,47 @@
+{
+  "itemGroup.myfavoritemount": "My Favorite Mount",
+
+  "item.myfavoritemount.horse_whistle": "Horse Whistle",
+  "item.myfavoritemount.horse_whistle.tooltip": "Equip in your mount slot, then press M to summon your horse.",
+  "item.myfavoritemount.wolf_whistle": "Wolf Whistle",
+  "item.myfavoritemount.wolf_whistle.tooltip": "Equip in your mount slot, then press M to summon your (much bigger) wolf.",
+  "item.myfavoritemount.axolotl_whistle": "Axolotl Whistle",
+  "item.myfavoritemount.axolotl_whistle.tooltip": "Equip in your mount slot, then press M to summon your axolotl. Hold jump to swim up, hold Ctrl to swim down.",
+
+  "curios.identifier.mount": "Mount",
+
+  "key.categories.myfavoritemount": "My Favorite Mount",
+  "key.myfavoritemount.summon_mount": "Summon/Dismount",
+  "key.myfavoritemount.dive": "Swim Down (while riding an axolotl)",
+
+  "message.myfavoritemount.no_whistle": "Equip a mount whistle in your Curios mount slot first!",
+
+  "myfavoritemount.configuration.title": "My Favorite Mount Configs",
+  "myfavoritemount.configuration.section.myfavoritemount.common.toml": "My Favorite Mount Configs",
+  "myfavoritemount.configuration.section.myfavoritemount.common.toml.title": "My Favorite Mount Configs",
+
+  "myfavoritemount.configuration.horse": "Horse",
+  "myfavoritemount.configuration.horse.summonDelaySeconds": "Summon Delay (seconds)",
+  "myfavoritemount.configuration.horse.health": "Max Health",
+  "myfavoritemount.configuration.horse.invulnerable": "Invulnerable",
+  "myfavoritemount.configuration.horse.speed": "Movement Speed",
+  "myfavoritemount.configuration.horse.jumpStrength": "Jump Strength",
+  "myfavoritemount.configuration.horse.scale": "Size Multiplier",
+
+  "myfavoritemount.configuration.wolf": "Wolf",
+  "myfavoritemount.configuration.wolf.summonDelaySeconds": "Summon Delay (seconds)",
+  "myfavoritemount.configuration.wolf.health": "Max Health",
+  "myfavoritemount.configuration.wolf.invulnerable": "Invulnerable",
+  "myfavoritemount.configuration.wolf.speed": "Movement Speed",
+  "myfavoritemount.configuration.wolf.jumpStrength": "Jump Strength",
+  "myfavoritemount.configuration.wolf.scale": "Size Multiplier",
+
+  "myfavoritemount.configuration.axolotl": "Axolotl",
+  "myfavoritemount.configuration.axolotl.summonDelaySeconds": "Summon Delay (seconds)",
+  "myfavoritemount.configuration.axolotl.health": "Max Health",
+  "myfavoritemount.configuration.axolotl.invulnerable": "Invulnerable",
+  "myfavoritemount.configuration.axolotl.landSpeed": "Land Movement Speed",
+  "myfavoritemount.configuration.axolotl.waterSpeed": "Water Movement Speed (horizontal)",
+  "myfavoritemount.configuration.axolotl.verticalSpeed": "Swim Up/Down Speed",
+  "myfavoritemount.configuration.axolotl.scale": "Size Multiplier"
+}

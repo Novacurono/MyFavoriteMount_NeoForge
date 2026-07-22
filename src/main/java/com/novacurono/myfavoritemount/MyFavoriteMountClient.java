@@ -1,0 +1,85 @@
+package com.novacurono.myfavoritemount;
+
+import org.lwjgl.glfw.GLFW;
+
+import com.novacurono.myfavoritemount.entity.MountAxolotl;
+import com.novacurono.myfavoritemount.network.SummonMountPayload;
+
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.entity.AxolotlRenderer;
+import net.minecraft.client.renderer.entity.WolfRenderer;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.gui.ConfigurationScreen;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+// This class will not load on dedicated servers. Accessing client side code from here is safe.
+@Mod(value = MyFavoriteMount.MODID, dist = Dist.CLIENT)
+// You can use EventBusSubscriber to automatically register all static methods in the class annotated with @SubscribeEvent
+@EventBusSubscriber(modid = MyFavoriteMount.MODID, value = Dist.CLIENT)
+public class MyFavoriteMountClient {
+
+    private static final String KEY_CATEGORY = "key.categories.myfavoritemount";
+
+    // Default binding: M. Pressing it toggles the mount (summon it, or dismount if already riding it).
+    public static final KeyMapping SUMMON_MOUNT_KEY =
+            new KeyMapping("key.myfavoritemount.summon_mount", GLFW.GLFW_KEY_M, KEY_CATEGORY);
+
+    // Default binding: Left Ctrl. Held to swim down while riding an axolotl - sneak can't be used
+    // for this since vanilla treats sneak as "dismount the vehicle".
+    public static final KeyMapping DIVE_KEY =
+            new KeyMapping("key.myfavoritemount.dive", GLFW.GLFW_KEY_LEFT_CONTROL, KEY_CATEGORY);
+
+    public MyFavoriteMountClient(ModContainer container) {
+        // Allows NeoForge to create a config screen for this mod's configs.
+        // The config screen is accessed by going to the Mods screen > clicking on your mod > clicking on config.
+        // Do not forget to add translations for your config options to the en_us.json file.
+        container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
+    }
+
+    @SubscribeEvent
+    static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
+        event.register(SUMMON_MOUNT_KEY);
+        event.register(DIVE_KEY);
+    }
+
+    // MountWolf/MountAxolotl extend the vanilla Wolf/Axolotl, so their own renderers already know
+    // how to draw them - including picking the right texture for the Axolotl.Variant we set.
+    @SubscribeEvent
+    static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(MyFavoriteMount.MOUNT_WOLF.get(), WolfRenderer::new);
+        event.registerEntityRenderer(MyFavoriteMount.MOUNT_AXOLOTL.get(), AxolotlRenderer::new);
+    }
+
+    @SubscribeEvent
+    static void onClientTick(ClientTickEvent.Post event) {
+        Minecraft minecraft = Minecraft.getInstance();
+
+        if (minecraft.player == null) {
+            return;
+        }
+
+        while (SUMMON_MOUNT_KEY.consumeClick()) {
+            PacketDistributor.sendToServer(new SummonMountPayload());
+        }
+
+        // Riding physics run client-side on whichever client controls the rider (see
+        // Entity#isControlledByLocalInstance); the server just zeroes the vehicle's velocity and
+        // waits for a position update. So this has to mutate our own local copy of the entity
+        // directly - a server round-trip would only ever touch the server's non-authoritative copy.
+        // Raw key state (not PlayerRideableJumping) is used deliberately: that interface only
+        // fires once on release with the charged amount, not continuously while held.
+        if (minecraft.player.getVehicle() instanceof MountAxolotl axolotl) {
+            axolotl.setAscending(minecraft.options.keyJump.isDown());
+            axolotl.setDescending(DIVE_KEY.isDown());
+        }
+    }
+}

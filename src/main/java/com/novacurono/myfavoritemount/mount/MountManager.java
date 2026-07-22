@@ -1,0 +1,293 @@
+package com.novacurono.myfavoritemount.mount;
+
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.BiFunction;
+import java.util.function.Supplier;
+
+import com.novacurono.myfavoritemount.Config;
+import com.novacurono.myfavoritemount.MyFavoriteMount;
+import com.novacurono.myfavoritemount.entity.MountAxolotl;
+import com.novacurono.myfavoritemount.entity.MountWolf;
+
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.axolotl.Axolotl;
+import net.minecraft.world.entity.animal.horse.Horse;
+import net.minecraft.world.entity.animal.horse.Variant;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.entity.EntityMountEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import top.theillusivec4.curios.api.CuriosApi;
+
+/**
+ * Server-side lifecycle of summoned mounts: tracks which mount belongs to which player, handles
+ * the summon key toggle (summon / dismount), the optional per-mount summon delay from the config,
+ * and instantly despawns the mount the moment its rider dismounts. All mount kinds share the same
+ * Curios "mount" slot - whichever whistle is equipped decides what gets summoned.
+ */
+@EventBusSubscriber(modid = MyFavoriteMount.MODID)
+public class MountManager {
+
+    private enum MountKind {
+        HORSE(MyFavoriteMount.HORSE_WHISTLE, Config.HORSE, MountManager::createHorse),
+        WOLF(MyFavoriteMount.WOLF_WHISTLE, Config.WOLF, MountManager::createWolf),
+        AXOLOTL(MyFavoriteMount.AXOLOTL_WHISTLE, Config.AXOLOTL, MountManager::createAxolotl);
+
+        private final Supplier<? extends Item> item;
+        private final Config.CommonMountSettings settings;
+        private final BiFunction<ServerLevel, ServerPlayer, Mob> factory;
+
+        MountKind(Supplier<? extends Item> item, Config.CommonMountSettings settings,
+                  BiFunction<ServerLevel, ServerPlayer, Mob> factory) {
+            this.item = item;
+            this.settings = settings;
+            this.factory = factory;
+        }
+    }
+
+    private static final class PendingSummon {
+        final MountKind kind;
+        int ticksLeft;
+
+        PendingSummon(MountKind kind, int ticksLeft) {
+            this.kind = kind;
+            this.ticksLeft = ticksLeft;
+        }
+    }
+
+    private static final Map<UUID, Mob> ACTIVE_MOUNTS = new HashMap<>();
+    private static final Map<UUID, PendingSummon> PENDING_SUMMONS = new HashMap<>();
+
+    private MountManager() {
+    }
+
+    public static void toggle(ServerPlayer player) {
+        UUID playerId = player.getUUID();
+        Mob activeMount = ACTIVE_MOUNTS.get(playerId);
+
+        if (activeMount != null && !activeMount.isRemoved() && player.getVehicle() == activeMount) {
+            player.stopRiding();
+            return;
+        }
+
+        if (PENDING_SUMMONS.containsKey(playerId)) {
+            return;
+        }
+
+        MountKind kind = findEquippedKind(player);
+
+        if (kind == null) {
+            player.displayClientMessage(
+                    Component.translatable("message.myfavoritemount.no_whistle"), true);
+            return;
+        }
+
+        int delayTicks = kind.settings.getSummonDelayTicks();
+
+        if (delayTicks <= 0) {
+            summon(player, kind);
+        } else {
+            PENDING_SUMMONS.put(playerId, new PendingSummon(kind, delayTicks));
+        }
+    }
+
+    private static MountKind findEquippedKind(ServerPlayer player) {
+        return CuriosApi.getCuriosInventory(player).map(handler -> {
+            for (MountKind kind : MountKind.values()) {
+                if (handler.isEquipped(kind.item.get())) {
+                    return kind;
+                }
+            }
+            return null;
+        }).orElse(null);
+    }
+
+    private static void summon(ServerPlayer player, MountKind kind) {
+        dismissTrackedMount(player);
+
+        ServerLevel level = player.serverLevel();
+        Mob mount = kind.factory.apply(level, player);
+
+        if (mount == null) {
+            return;
+        }
+
+        mount.moveTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), 0.0F);
+
+        Config.CommonMountSettings settings = kind.settings;
+        AttributeInstance maxHealth = mount.getAttribute(Attributes.MAX_HEALTH);
+        if (maxHealth != null) {
+            maxHealth.setBaseValue(settings.health().get());
+        }
+        AttributeInstance scale = mount.getAttribute(Attributes.SCALE);
+        if (scale != null) {
+            scale.setBaseValue(settings.scale().get());
+        }
+        // Only the ground-walking mounts use the shared MOVEMENT_SPEED/JUMP_STRENGTH attributes;
+        // the axolotl reads its own land/water speeds directly from Config.AXOLOTL instead.
+        if (settings instanceof Config.MountSettings mountSettings) {
+            AttributeInstance speed = mount.getAttribute(Attributes.MOVEMENT_SPEED);
+            if (speed != null) {
+                speed.setBaseValue(mountSettings.speed.get());
+            }
+            AttributeInstance jumpStrength = mount.getAttribute(Attributes.JUMP_STRENGTH);
+            if (jumpStrength != null) {
+                jumpStrength.setBaseValue(mountSettings.jumpStrength.get());
+            }
+        }
+        mount.setHealth((float) mount.getMaxHealth());
+        mount.setInvulnerable(settings.invulnerable().get());
+        mount.setPersistenceRequired();
+
+        level.addFreshEntity(mount);
+        player.startRiding(mount, true);
+        ACTIVE_MOUNTS.put(player.getUUID(), mount);
+    }
+
+    private static Horse createHorse(ServerLevel level, ServerPlayer player) {
+        Horse horse = EntityType.HORSE.create(level);
+
+        if (horse == null) {
+            return null;
+        }
+        horse.setVariant(Variant.BLACK);
+        horse.setTamed(true);
+        horse.setOwnerUUID(player.getUUID());
+        // Deliberately no real saddle ItemStack: MixinAbstractHorse forces isSaddled() to true
+        // for managed mounts instead, so there is nothing sitting in the horse's inventory that
+        // could be pulled out and duplicated on every summon.
+        horse.setAge(0);
+        return horse;
+    }
+
+    private static MountWolf createWolf(ServerLevel level, ServerPlayer player) {
+        MountWolf wolf = MyFavoriteMount.MOUNT_WOLF.get().create(level);
+
+        if (wolf == null) {
+            return null;
+        }
+        wolf.tame(player);
+        wolf.setAge(0);
+        return wolf;
+    }
+
+    private static MountAxolotl createAxolotl(ServerLevel level, ServerPlayer player) {
+        MountAxolotl axolotl = MyFavoriteMount.MOUNT_AXOLOTL.get().create(level);
+
+        if (axolotl == null) {
+            return null;
+        }
+        axolotl.setVariant(Axolotl.Variant.LUCY);
+        axolotl.setAge(0);
+        return axolotl;
+    }
+
+    private static void dismissTrackedMount(ServerPlayer player) {
+        Mob existing = ACTIVE_MOUNTS.remove(player.getUUID());
+
+        if (existing != null && !existing.isRemoved()) {
+            existing.discard();
+        }
+    }
+
+    // Public: also used by MixinAbstractHorse to force isSaddled()/block the inventory screen.
+    public static boolean isManagedMount(Entity entity) {
+        return entity instanceof Mob mob && ACTIVE_MOUNTS.containsValue(mob);
+    }
+
+    // Managed mounts are fully controlled by the mod (saddle/taming/attributes are all set on
+    // summon). Right-clicking one would let players open its inventory (horse) or otherwise mess
+    // with it (feeding, sitting, taming clicks), so block all manual interaction with it instead.
+    @SubscribeEvent
+    static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
+        if (isManagedMount(event.getTarget())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    static void onEntityInteractSpecific(PlayerInteractEvent.EntityInteractSpecific event) {
+        if (isManagedMount(event.getTarget())) {
+            event.setCanceled(true);
+        }
+    }
+
+    // If a mount's invulnerable setting is disabled and it actually dies in combat, stop any
+    // equipment (e.g. the horse's saddle) from dropping into the world.
+    @SubscribeEvent
+    static void onLivingDrops(LivingDropsEvent event) {
+        if (isManagedMount(event.getEntity())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    static void onServerTick(ServerTickEvent.Post event) {
+        if (PENDING_SUMMONS.isEmpty()) {
+            return;
+        }
+        Map<UUID, MountKind> ready = new HashMap<>();
+        Iterator<Map.Entry<UUID, PendingSummon>> iterator = PENDING_SUMMONS.entrySet().iterator();
+
+        while (iterator.hasNext()) {
+            Map.Entry<UUID, PendingSummon> entry = iterator.next();
+            PendingSummon pending = entry.getValue();
+            pending.ticksLeft--;
+
+            if (pending.ticksLeft <= 0) {
+                ready.put(entry.getKey(), pending.kind);
+                iterator.remove();
+            }
+        }
+
+        if (ready.isEmpty()) {
+            return;
+        }
+        MinecraftServer server = event.getServer();
+
+        for (Map.Entry<UUID, MountKind> entry : ready.entrySet()) {
+            ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
+
+            if (player != null) {
+                summon(player, entry.getValue());
+            }
+        }
+    }
+
+    @SubscribeEvent
+    static void onEntityMount(EntityMountEvent event) {
+        if (!event.isDismounting() || !(event.getEntityMounting() instanceof Player player)) {
+            return;
+        }
+        Mob mount = ACTIVE_MOUNTS.get(player.getUUID());
+
+        if (mount != null && event.getEntityBeingMounted() == mount) {
+            ACTIVE_MOUNTS.remove(player.getUUID());
+            mount.discard();
+        }
+    }
+
+    @SubscribeEvent
+    static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            PENDING_SUMMONS.remove(player.getUUID());
+            dismissTrackedMount(player);
+        }
+    }
+}
