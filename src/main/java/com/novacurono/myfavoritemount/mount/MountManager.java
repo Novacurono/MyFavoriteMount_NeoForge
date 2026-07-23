@@ -2,6 +2,7 @@ package com.novacurono.myfavoritemount.mount;
 
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.BiFunction;
@@ -10,12 +11,15 @@ import java.util.function.Supplier;
 import com.novacurono.myfavoritemount.Config;
 import com.novacurono.myfavoritemount.MyFavoriteMount;
 import com.novacurono.myfavoritemount.entity.MountAxolotl;
+import com.novacurono.myfavoritemount.entity.MountFrog;
+import com.novacurono.myfavoritemount.entity.MountPanda;
 import com.novacurono.myfavoritemount.entity.MountWolf;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
@@ -30,6 +34,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.EntityMountEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -47,7 +52,9 @@ public class MountManager {
     private enum MountKind {
         HORSE(MyFavoriteMount.HORSE_WHISTLE, Config.HORSE, MountManager::createHorse),
         WOLF(MyFavoriteMount.WOLF_WHISTLE, Config.WOLF, MountManager::createWolf),
-        AXOLOTL(MyFavoriteMount.AXOLOTL_WHISTLE, Config.AXOLOTL, MountManager::createAxolotl);
+        AXOLOTL(MyFavoriteMount.AXOLOTL_WHISTLE, Config.AXOLOTL, MountManager::createAxolotl),
+        PANDA(MyFavoriteMount.PANDA_WHISTLE, Config.PANDA, MountManager::createPanda),
+        FROG(MyFavoriteMount.FROG_WHISTLE, Config.FROG, MountManager::createFrog);
 
         private final Supplier<? extends Item> item;
         private final Config.CommonMountSettings settings;
@@ -140,7 +147,9 @@ public class MountManager {
             scale.setBaseValue(settings.scale().get());
         }
         // Only the ground-walking mounts use the shared MOVEMENT_SPEED/JUMP_STRENGTH attributes;
-        // the axolotl reads its own land/water speeds directly from Config.AXOLOTL instead.
+        // the axolotl reads its own land/water speeds directly from Config.AXOLOTL instead. The
+        // frog also uses these two attributes (it keeps the land jump), plus its own verticalSpeed
+        // read directly from Config.FROG for the swim-up/down control.
         if (settings instanceof Config.MountSettings mountSettings) {
             AttributeInstance speed = mount.getAttribute(Attributes.MOVEMENT_SPEED);
             if (speed != null) {
@@ -149,6 +158,15 @@ public class MountManager {
             AttributeInstance jumpStrength = mount.getAttribute(Attributes.JUMP_STRENGTH);
             if (jumpStrength != null) {
                 jumpStrength.setBaseValue(mountSettings.jumpStrength.get());
+            }
+        } else if (settings instanceof Config.FrogSettings frogSettings) {
+            AttributeInstance speed = mount.getAttribute(Attributes.MOVEMENT_SPEED);
+            if (speed != null) {
+                speed.setBaseValue(frogSettings.speed.get());
+            }
+            AttributeInstance jumpStrength = mount.getAttribute(Attributes.JUMP_STRENGTH);
+            if (jumpStrength != null) {
+                jumpStrength.setBaseValue(frogSettings.jumpStrength.get());
             }
         }
         mount.setHealth((float) mount.getMaxHealth());
@@ -198,6 +216,26 @@ public class MountManager {
         return axolotl;
     }
 
+    private static MountPanda createPanda(ServerLevel level, ServerPlayer player) {
+        MountPanda panda = MyFavoriteMount.MOUNT_PANDA.get().create(level);
+
+        if (panda == null) {
+            return null;
+        }
+        panda.setAge(0);
+        return panda;
+    }
+
+    private static MountFrog createFrog(ServerLevel level, ServerPlayer player) {
+        MountFrog frog = MyFavoriteMount.MOUNT_FROG.get().create(level);
+
+        if (frog == null) {
+            return null;
+        }
+        frog.setAge(0);
+        return frog;
+    }
+
     private static void dismissTrackedMount(ServerPlayer player) {
         Mob existing = ACTIVE_MOUNTS.remove(player.getUUID());
 
@@ -237,12 +275,23 @@ public class MountManager {
         }
     }
 
+    // Vanilla mounts (see AbstractHorse#causeFallDamage, and the generic passenger-propagation in
+    // Entity#causeFallDamage) pass their own fall damage on to their rider, independently of
+    // whether the mount itself is invulnerable. Riding a managed mount should never hurt the rider
+    // this way, regardless of the mountInvulnerable setting for that mount.
+    @SubscribeEvent
+    static void onIncomingDamage(LivingIncomingDamageEvent event) {
+        if (event.getSource().is(DamageTypeTags.IS_FALL) && isManagedMount(event.getEntity().getVehicle())) {
+            event.setCanceled(true);
+        }
+    }
+
     @SubscribeEvent
     static void onServerTick(ServerTickEvent.Post event) {
         if (PENDING_SUMMONS.isEmpty()) {
             return;
         }
-        Map<UUID, MountKind> ready = new HashMap<>();
+        MinecraftServer server = event.getServer();
         Iterator<Map.Entry<UUID, PendingSummon>> iterator = PENDING_SUMMONS.entrySet().iterator();
 
         while (iterator.hasNext()) {
@@ -250,22 +299,20 @@ public class MountManager {
             PendingSummon pending = entry.getValue();
             pending.ticksLeft--;
 
-            if (pending.ticksLeft <= 0) {
-                ready.put(entry.getKey(), pending.kind);
-                iterator.remove();
-            }
-        }
-
-        if (ready.isEmpty()) {
-            return;
-        }
-        MinecraftServer server = event.getServer();
-
-        for (Map.Entry<UUID, MountKind> entry : ready.entrySet()) {
             ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
 
-            if (player != null) {
-                summon(player, entry.getValue());
+            if (pending.ticksLeft <= 0) {
+                iterator.remove();
+
+                if (player != null) {
+                    summon(player, pending.kind);
+                }
+            } else if (player != null) {
+                // Actionbar countdown while the summon is charging up; only relevant when
+                // summonDelaySeconds is configured above 0 for this mount.
+                String secondsLeft = String.format(Locale.ROOT, "%.1f", pending.ticksLeft / 20.0);
+                player.displayClientMessage(
+                        Component.translatable("message.myfavoritemount.summoning", secondsLeft), true);
             }
         }
     }

@@ -3,11 +3,14 @@ package com.novacurono.myfavoritemount;
 import org.lwjgl.glfw.GLFW;
 
 import com.novacurono.myfavoritemount.entity.MountAxolotl;
+import com.novacurono.myfavoritemount.entity.MountFrog;
 import com.novacurono.myfavoritemount.network.SummonMountPayload;
 
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.AxolotlRenderer;
+import net.minecraft.client.renderer.entity.FrogRenderer;
+import net.minecraft.client.renderer.entity.PandaRenderer;
 import net.minecraft.client.renderer.entity.WolfRenderer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -33,8 +36,8 @@ public class MyFavoriteMountClient {
     public static final KeyMapping SUMMON_MOUNT_KEY =
             new KeyMapping("key.myfavoritemount.summon_mount", GLFW.GLFW_KEY_M, KEY_CATEGORY);
 
-    // Default binding: Left Ctrl. Held to swim down while riding an axolotl - sneak can't be used
-    // for this since vanilla treats sneak as "dismount the vehicle".
+    // Default binding: Left Ctrl. Held to swim down while riding an axolotl or a frog - sneak
+    // can't be used for this since vanilla treats sneak as "dismount the vehicle".
     public static final KeyMapping DIVE_KEY =
             new KeyMapping("key.myfavoritemount.dive", GLFW.GLFW_KEY_LEFT_CONTROL, KEY_CATEGORY);
 
@@ -51,12 +54,15 @@ public class MyFavoriteMountClient {
         event.register(DIVE_KEY);
     }
 
-    // MountWolf/MountAxolotl extend the vanilla Wolf/Axolotl, so their own renderers already know
-    // how to draw them - including picking the right texture for the Axolotl.Variant we set.
+    // MountWolf/MountAxolotl/MountPanda/MountFrog extend their vanilla counterparts, so the
+    // vanilla renderers already know how to draw them - including picking the right texture for
+    // the Axolotl.Variant/Frog variant we set.
     @SubscribeEvent
     static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(MyFavoriteMount.MOUNT_WOLF.get(), WolfRenderer::new);
         event.registerEntityRenderer(MyFavoriteMount.MOUNT_AXOLOTL.get(), AxolotlRenderer::new);
+        event.registerEntityRenderer(MyFavoriteMount.MOUNT_PANDA.get(), PandaRenderer::new);
+        event.registerEntityRenderer(MyFavoriteMount.MOUNT_FROG.get(), FrogRenderer::new);
     }
 
     @SubscribeEvent
@@ -80,6 +86,9 @@ public class MyFavoriteMountClient {
         if (minecraft.player.getVehicle() instanceof MountAxolotl axolotl) {
             axolotl.setAscending(minecraft.options.keyJump.isDown());
             axolotl.setDescending(DIVE_KEY.isDown());
+        } else if (minecraft.player.getVehicle() instanceof MountFrog frog) {
+            frog.setAscending(minecraft.options.keyJump.isDown());
+            frog.setDescending(DIVE_KEY.isDown());
         }
     }
 }

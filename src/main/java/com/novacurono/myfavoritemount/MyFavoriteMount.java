@@ -4,6 +4,8 @@ import org.slf4j.Logger;
 
 import com.mojang.logging.LogUtils;
 import com.novacurono.myfavoritemount.entity.MountAxolotl;
+import com.novacurono.myfavoritemount.entity.MountFrog;
+import com.novacurono.myfavoritemount.entity.MountPanda;
 import com.novacurono.myfavoritemount.entity.MountWolf;
 import com.novacurono.myfavoritemount.item.MountWhistleItem;
 import com.novacurono.myfavoritemount.mount.MountManager;
@@ -14,7 +16,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.animal.Panda;
 import net.minecraft.world.entity.animal.axolotl.Axolotl;
+import net.minecraft.world.entity.animal.frog.Frog;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
@@ -54,6 +58,10 @@ public class MyFavoriteMount {
             "wolf_whistle", MountWhistleItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
     public static final DeferredItem<MountWhistleItem> AXOLOTL_WHISTLE = ITEMS.registerItem(
             "axolotl_whistle", MountWhistleItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
+    public static final DeferredItem<MountWhistleItem> PANDA_WHISTLE = ITEMS.registerItem(
+            "panda_whistle", MountWhistleItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
+    public static final DeferredItem<MountWhistleItem> FROG_WHISTLE = ITEMS.registerItem(
+            "frog_whistle", MountWhistleItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
 
     // Custom rideable wolf used for the (big) wolf mount; vanilla wolves have no riding controls at all.
     public static final DeferredHolder<EntityType<?>, EntityType<MountWolf>> MOUNT_WOLF = ENTITY_TYPES.register(
@@ -73,6 +81,22 @@ public class MyFavoriteMount {
                     .clientTrackingRange(10)
                     .build("myfavoritemount:mount_axolotl"));
 
+    // Custom rideable panda with actual riding controls; vanilla pandas have no riding controls.
+    public static final DeferredHolder<EntityType<?>, EntityType<MountPanda>> MOUNT_PANDA = ENTITY_TYPES.register(
+            "mount_panda", () -> EntityType.Builder.of(MountPanda::new, MobCategory.CREATURE)
+                    .sized(1.3F, 1.25F)
+                    .passengerAttachments(new Vec3(0.0, 1.1, 0.0))
+                    .clientTrackingRange(10)
+                    .build("myfavoritemount:mount_panda"));
+
+    // Custom rideable frog with actual riding controls; vanilla frogs have no riding controls.
+    public static final DeferredHolder<EntityType<?>, EntityType<MountFrog>> MOUNT_FROG = ENTITY_TYPES.register(
+            "mount_frog", () -> EntityType.Builder.of(MountFrog::new, MobCategory.CREATURE)
+                    .sized(0.5F, 0.5F)
+                    .passengerAttachments(new Vec3(0.0, 0.375, -0.25))
+                    .clientTrackingRange(10)
+                    .build("myfavoritemount:mount_frog"));
+
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MOUNT_TAB = CREATIVE_MODE_TABS.register(
             "mount_tab", () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.myfavoritemount"))
@@ -82,6 +106,8 @@ public class MyFavoriteMount {
                         output.accept(HORSE_WHISTLE.get());
                         output.accept(WOLF_WHISTLE.get());
                         output.accept(AXOLOTL_WHISTLE.get());
+                        output.accept(PANDA_WHISTLE.get());
+                        output.accept(FROG_WHISTLE.get());
                     }).build());
 
     // The constructor for the mod class is the first code that is run when your mod is loaded.
@@ -105,6 +131,8 @@ public class MyFavoriteMount {
     private void registerAttributes(EntityAttributeCreationEvent event) {
         event.put(MOUNT_WOLF.get(), MountWolf.createAttributes().build());
         event.put(MOUNT_AXOLOTL.get(), Axolotl.createAttributes().build());
+        event.put(MOUNT_PANDA.get(), Panda.createAttributes().build());
+        event.put(MOUNT_FROG.get(), Frog.createAttributes().build());
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent event) {

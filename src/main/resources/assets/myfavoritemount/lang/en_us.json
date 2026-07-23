@@ -7,14 +7,19 @@
   "item.myfavoritemount.wolf_whistle.tooltip": "Equip in your mount slot, then press M to summon your (much bigger) wolf.",
   "item.myfavoritemount.axolotl_whistle": "Axolotl Whistle",
   "item.myfavoritemount.axolotl_whistle.tooltip": "Equip in your mount slot, then press M to summon your axolotl. Hold jump to swim up, hold Ctrl to swim down.",
+  "item.myfavoritemount.panda_whistle": "Panda Whistle",
+  "item.myfavoritemount.panda_whistle.tooltip": "Equip in your mount slot, then press M to summon your panda.",
+  "item.myfavoritemount.frog_whistle": "Frog Whistle",
+  "item.myfavoritemount.frog_whistle.tooltip": "Equip in your mount slot, then press M to summon your (giant, high-jumping) frog. Hold jump to swim up, hold Ctrl to swim down.",
 
   "curios.identifier.mount": "Mount",
 
   "key.categories.myfavoritemount": "My Favorite Mount",
   "key.myfavoritemount.summon_mount": "Summon/Dismount",
-  "key.myfavoritemount.dive": "Swim Down (while riding an axolotl)",
+  "key.myfavoritemount.dive": "Swim Down (while riding an axolotl or frog)",
 
   "message.myfavoritemount.no_whistle": "Equip a mount whistle in your Curios mount slot first!",
+  "message.myfavoritemount.summoning": "Summoning in %s s...",
 
   "myfavoritemount.configuration.title": "My Favorite Mount Configs",
   "myfavoritemount.configuration.section.myfavoritemount.common.toml": "My Favorite Mount Configs",
@@ -35,6 +40,24 @@
   "myfavoritemount.configuration.wolf.speed": "Movement Speed",
   "myfavoritemount.configuration.wolf.jumpStrength": "Jump Strength",
   "myfavoritemount.configuration.wolf.scale": "Size Multiplier",
+
+  "myfavoritemount.configuration.panda": "Panda",
+  "myfavoritemount.configuration.panda.summonDelaySeconds": "Summon Delay (seconds)",
+  "myfavoritemount.configuration.panda.health": "Max Health",
+  "myfavoritemount.configuration.panda.invulnerable": "Invulnerable",
+  "myfavoritemount.configuration.panda.speed": "Movement Speed",
+  "myfavoritemount.configuration.panda.jumpStrength": "Jump Strength",
+  "myfavoritemount.configuration.panda.scale": "Size Multiplier",
+
+  "myfavoritemount.configuration.frog": "Frog",
+  "myfavoritemount.configuration.frog.summonDelaySeconds": "Summon Delay (seconds)",
+  "myfavoritemount.configuration.frog.health": "Max Health",
+  "myfavoritemount.configuration.frog.invulnerable": "Invulnerable",
+  "myfavoritemount.configuration.frog.speed": "Movement Speed (land only)",
+  "myfavoritemount.configuration.frog.jumpStrength": "Jump Strength (land only)",
+  "myfavoritemount.configuration.frog.waterSpeed": "Swim Speed Multiplier (horizontal)",
+  "myfavoritemount.configuration.frog.verticalSpeed": "Swim Up/Down Speed Multiplier",
+  "myfavoritemount.configuration.frog.scale": "Size Multiplier",
 
   "myfavoritemount.configuration.axolotl": "Axolotl",
   "myfavoritemount.configuration.axolotl.summonDelaySeconds": "Summon Delay (seconds)",
