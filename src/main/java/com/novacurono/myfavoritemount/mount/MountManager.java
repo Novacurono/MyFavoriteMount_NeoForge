@@ -13,13 +13,21 @@ import com.novacurono.myfavoritemount.MyFavoriteMount;
 import com.novacurono.myfavoritemount.entity.MountAxolotl;
 import com.novacurono.myfavoritemount.entity.MountFrog;
 import com.novacurono.myfavoritemount.entity.MountPanda;
+import com.novacurono.myfavoritemount.entity.MountPolarBear;
+import com.novacurono.myfavoritemount.entity.MountRavager;
+import com.novacurono.myfavoritemount.entity.MountSniffer;
 import com.novacurono.myfavoritemount.entity.MountWolf;
+import com.novacurono.myfavoritemount.entity.StorageMount;
+import com.novacurono.myfavoritemount.rarity.ModDataComponents;
+import com.novacurono.myfavoritemount.rarity.MountRarity;
 
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
@@ -30,15 +38,21 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.entity.EntityMobGriefingEvent;
 import net.neoforged.neoforge.event.entity.EntityMountEvent;
+import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import top.theillusivec4.curios.api.CuriosApi;
+import top.theillusivec4.curios.api.SlotResult;
+import top.theillusivec4.curios.api.event.CurioChangeEvent;
 
 /**
  * Server-side lifecycle of summoned mounts: tracks which mount belongs to which player, handles
@@ -54,7 +68,10 @@ public class MountManager {
         WOLF(MyFavoriteMount.WOLF_WHISTLE, Config.WOLF, MountManager::createWolf),
         AXOLOTL(MyFavoriteMount.AXOLOTL_WHISTLE, Config.AXOLOTL, MountManager::createAxolotl),
         PANDA(MyFavoriteMount.PANDA_WHISTLE, Config.PANDA, MountManager::createPanda),
-        FROG(MyFavoriteMount.FROG_WHISTLE, Config.FROG, MountManager::createFrog);
+        FROG(MyFavoriteMount.FROG_WHISTLE, Config.FROG, MountManager::createFrog),
+        RAVAGER(MyFavoriteMount.RAVAGER_WHISTLE, Config.RAVAGER, MountManager::createRavager),
+        POLAR_BEAR(MyFavoriteMount.POLAR_BEAR_WHISTLE, Config.POLAR_BEAR, MountManager::createPolarBear),
+        SNIFFER(MyFavoriteMount.SNIFFER_WHISTLE, Config.SNIFFER, MountManager::createSniffer);
 
         private final Supplier<? extends Item> item;
         private final Config.CommonMountSettings settings;
@@ -68,12 +85,24 @@ public class MountManager {
         }
     }
 
+    // Captured once when the summon key is pressed (see toggle()) rather than re-read when the
+    // delay elapses, so a mid-charge whistle swap can't retroactively change what gets summoned.
+    // stack is carried along too so a StorageMount's stored inventory (see
+    // Config.InventoryMountSettings) can be read from the exact whistle that was equipped at
+    // press time.
+    private record EquippedWhistle(MountKind kind, MountRarity rarity, ItemStack stack) {
+    }
+
     private static final class PendingSummon {
         final MountKind kind;
+        final MountRarity rarity;
+        final ItemStack stack;
         int ticksLeft;
 
-        PendingSummon(MountKind kind, int ticksLeft) {
+        PendingSummon(MountKind kind, MountRarity rarity, ItemStack stack, int ticksLeft) {
             this.kind = kind;
+            this.rarity = rarity;
+            this.stack = stack;
             this.ticksLeft = ticksLeft;
         }
     }
@@ -97,35 +126,40 @@ public class MountManager {
             return;
         }
 
-        MountKind kind = findEquippedKind(player);
+        EquippedWhistle equipped = findEquipped(player);
 
-        if (kind == null) {
+        if (equipped == null) {
             player.displayClientMessage(
                     Component.translatable("message.myfavoritemount.no_whistle"), true);
             return;
         }
 
-        int delayTicks = kind.settings.getSummonDelayTicks();
+        int delayTicks = Config.SHARED.getSummonDelayTicks();
 
         if (delayTicks <= 0) {
-            summon(player, kind);
+            summon(player, equipped.kind(), equipped.rarity(), equipped.stack());
         } else {
-            PENDING_SUMMONS.put(playerId, new PendingSummon(kind, delayTicks));
+            PENDING_SUMMONS.put(playerId,
+                    new PendingSummon(equipped.kind(), equipped.rarity(), equipped.stack(), delayTicks));
         }
     }
 
-    private static MountKind findEquippedKind(ServerPlayer player) {
+    private static EquippedWhistle findEquipped(ServerPlayer player) {
         return CuriosApi.getCuriosInventory(player).map(handler -> {
             for (MountKind kind : MountKind.values()) {
-                if (handler.isEquipped(kind.item.get())) {
-                    return kind;
+                ItemStack stack = handler.findFirstCurio(kind.item.get())
+                        .map(SlotResult::stack)
+                        .orElse(ItemStack.EMPTY);
+                if (!stack.isEmpty()) {
+                    MountRarity rarity = stack.getOrDefault(ModDataComponents.MOUNT_RARITY.get(), MountRarity.COMMON);
+                    return new EquippedWhistle(kind, rarity, stack);
                 }
             }
             return null;
         }).orElse(null);
     }
 
-    private static void summon(ServerPlayer player, MountKind kind) {
+    private static void summon(ServerPlayer player, MountKind kind, MountRarity rarity, ItemStack whistleStack) {
         dismissTrackedMount(player);
 
         ServerLevel level = player.serverLevel();
@@ -140,37 +174,70 @@ public class MountManager {
         Config.CommonMountSettings settings = kind.settings;
         AttributeInstance maxHealth = mount.getAttribute(Attributes.MAX_HEALTH);
         if (maxHealth != null) {
-            maxHealth.setBaseValue(settings.health().get());
+            maxHealth.setBaseValue(settings.health().get() * settings.healthRarity().multiplierFor(rarity));
         }
         AttributeInstance scale = mount.getAttribute(Attributes.SCALE);
         if (scale != null) {
-            scale.setBaseValue(settings.scale().get());
+            scale.setBaseValue(settings.scale().get() * settings.scaleRarity().multiplierFor(rarity));
         }
         // Only the ground-walking mounts use the shared MOVEMENT_SPEED/JUMP_STRENGTH attributes;
         // the axolotl reads its own land/water speeds directly from Config.AXOLOTL instead. The
         // frog also uses these two attributes (it keeps the land jump), plus its own verticalSpeed
-        // read directly from Config.FROG for the swim-up/down control.
-        if (settings instanceof Config.MountSettings mountSettings) {
+        // read directly from Config.FROG for the swim-up/down control. Axolotl/Frog's water-side
+        // stats aren't attribute-backed at all, so their rarity multipliers are synced onto the
+        // entity instead (see MountAxolotl/MountFrog#setSpeedMultipliers).
+        if (settings instanceof Config.InventoryMountSettings inventorySettings && mount instanceof StorageMount storageMount) {
+            double speedValue = inventorySettings.speed.get() * inventorySettings.speedRarity.multiplierFor(rarity);
             AttributeInstance speed = mount.getAttribute(Attributes.MOVEMENT_SPEED);
             if (speed != null) {
-                speed.setBaseValue(mountSettings.speed.get());
+                speed.setBaseValue(speedValue);
             }
             AttributeInstance jumpStrength = mount.getAttribute(Attributes.JUMP_STRENGTH);
             if (jumpStrength != null) {
-                jumpStrength.setBaseValue(mountSettings.jumpStrength.get());
+                jumpStrength.setBaseValue(
+                        inventorySettings.jumpStrength.get() * inventorySettings.jumpStrengthRarity.multiplierFor(rarity));
+            }
+            // Only the ravager fights its own vanilla aiStep() lerp back toward a hardcoded speed;
+            // polar bear/sniffer have no such quirk, so they don't need the equivalent reassertion.
+            if (mount instanceof MountRavager mountRavager) {
+                mountRavager.setConfiguredSpeed((float) speedValue);
+            }
+            storageMount.setOwner(player);
+            ItemContainerContents contents = whistleStack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY);
+            storageMount.initInventory(inventorySettings.inventorySlots.slotsFor(rarity), contents);
+        } else if (settings instanceof Config.MountSettings mountSettings) {
+            AttributeInstance speed = mount.getAttribute(Attributes.MOVEMENT_SPEED);
+            if (speed != null) {
+                speed.setBaseValue(mountSettings.speed.get() * mountSettings.speedRarity.multiplierFor(rarity));
+            }
+            AttributeInstance jumpStrength = mount.getAttribute(Attributes.JUMP_STRENGTH);
+            if (jumpStrength != null) {
+                jumpStrength.setBaseValue(
+                        mountSettings.jumpStrength.get() * mountSettings.jumpStrengthRarity.multiplierFor(rarity));
             }
         } else if (settings instanceof Config.FrogSettings frogSettings) {
             AttributeInstance speed = mount.getAttribute(Attributes.MOVEMENT_SPEED);
             if (speed != null) {
-                speed.setBaseValue(frogSettings.speed.get());
+                speed.setBaseValue(frogSettings.speed.get() * frogSettings.speedRarity.multiplierFor(rarity));
             }
             AttributeInstance jumpStrength = mount.getAttribute(Attributes.JUMP_STRENGTH);
             if (jumpStrength != null) {
-                jumpStrength.setBaseValue(frogSettings.jumpStrength.get());
+                jumpStrength.setBaseValue(
+                        frogSettings.jumpStrength.get() * frogSettings.jumpStrengthRarity.multiplierFor(rarity));
             }
+            if (mount instanceof MountFrog mountFrog) {
+                mountFrog.setSpeedMultipliers(
+                        (float) frogSettings.waterSpeedRarity.multiplierFor(rarity),
+                        (float) frogSettings.verticalSpeedRarity.multiplierFor(rarity));
+            }
+        } else if (settings instanceof Config.AxolotlSettings axolotlSettings && mount instanceof MountAxolotl mountAxolotl) {
+            mountAxolotl.setSpeedMultipliers(
+                    (float) axolotlSettings.landSpeedRarity.multiplierFor(rarity),
+                    (float) axolotlSettings.waterSpeedRarity.multiplierFor(rarity),
+                    (float) axolotlSettings.verticalSpeedRarity.multiplierFor(rarity));
         }
         mount.setHealth((float) mount.getMaxHealth());
-        mount.setInvulnerable(settings.invulnerable().get());
+        mount.setInvulnerable(Config.SHARED.invulnerable.get());
         mount.setPersistenceRequired();
 
         level.addFreshEntity(mount);
@@ -236,6 +303,32 @@ public class MountManager {
         return frog;
     }
 
+    private static MountRavager createRavager(ServerLevel level, ServerPlayer player) {
+        // Ravager isn't an AgeableMob (no baby variant), so there's no setAge(0) call here unlike
+        // the other ground mounts.
+        return MyFavoriteMount.MOUNT_RAVAGER.get().create(level);
+    }
+
+    private static MountPolarBear createPolarBear(ServerLevel level, ServerPlayer player) {
+        MountPolarBear polarBear = MyFavoriteMount.MOUNT_POLAR_BEAR.get().create(level);
+
+        if (polarBear == null) {
+            return null;
+        }
+        polarBear.setAge(0);
+        return polarBear;
+    }
+
+    private static MountSniffer createSniffer(ServerLevel level, ServerPlayer player) {
+        MountSniffer sniffer = MyFavoriteMount.MOUNT_SNIFFER.get().create(level);
+
+        if (sniffer == null) {
+            return null;
+        }
+        sniffer.setAge(0);
+        return sniffer;
+    }
+
     private static void dismissTrackedMount(ServerPlayer player) {
         Mob existing = ACTIVE_MOUNTS.remove(player.getUUID());
 
@@ -249,9 +342,25 @@ public class MountManager {
         return entity instanceof Mob mob && ACTIVE_MOUNTS.containsValue(mob);
     }
 
+    // Looks the whistle back up fresh (rather than trusting a possibly-stale captured reference)
+    // so a change made while riding always lands on whatever whistle is actually equipped right
+    // now, then writes through Curios' own mutator so its sync/change hooks fire. Shared by every
+    // StorageMount kind - each just passes its own whistle item.
+    public static void writeStorageInventory(ServerPlayer player, Item whistleItem, SimpleContainer inventory) {
+        CuriosApi.getCuriosInventory(player).ifPresent(handler ->
+                handler.findFirstCurio(whistleItem).ifPresent(slotResult -> {
+                    ItemStack stack = slotResult.stack();
+                    stack.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(inventory.getItems()));
+                    handler.setEquippedCurio(slotResult.slotContext().identifier(), slotResult.slotContext().index(), stack);
+                }));
+    }
+
     // Managed mounts are fully controlled by the mod (saddle/taming/attributes are all set on
     // summon). Right-clicking one would let players open its inventory (horse) or otherwise mess
     // with it (feeding, sitting, taming clicks), so block all manual interaction with it instead.
+    // The ravager's storage inventory has its own dedicated keybind/packet instead of relying on
+    // this interaction (see openStorage()) since a rider can never actually raycast-target the
+    // entity they're currently sitting on.
     @SubscribeEvent
     static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
         if (isManagedMount(event.getTarget())) {
@@ -266,12 +375,44 @@ public class MountManager {
         }
     }
 
+    // Triggered by OpenMountInventoryPayload (see MyFavoriteMountClient's dedicated keybind).
+    public static void openStorage(ServerPlayer player) {
+        Mob mount = ACTIVE_MOUNTS.get(player.getUUID());
+
+        if (mount instanceof StorageMount storageMount) {
+            storageMount.openInventoryMenu(player);
+        }
+    }
+
     // If a mount's invulnerable setting is disabled and it actually dies in combat, stop any
     // equipment (e.g. the horse's saddle) from dropping into the world.
     @SubscribeEvent
     static void onLivingDrops(LivingDropsEvent event) {
         if (isManagedMount(event.getEntity())) {
             event.setCanceled(true);
+        }
+    }
+
+    // Any mob whose targeting predicate is just "instanceof Enemy" (e.g. iron golems - see
+    // IronGolem#registerGoals()) will happily target a managed ravager, since Monster/Ravager
+    // implements Enemy regardless of who's riding it. Cancelling this blocks Mob#setTarget from
+    // ever actually assigning it, so hostile-to-hostile "defenders" simply never notice it exists.
+    @SubscribeEvent
+    static void onLivingChangeTarget(LivingChangeTargetEvent event) {
+        if (isManagedMount(event.getNewAboutToBeSetTarget())) {
+            event.setCanceled(true);
+        }
+    }
+
+    // Ravager#aiStep() destroys nearby leaves on horizontal collision, and any sufficiently large
+    // entity (Entity#canTrample, easily satisfied by the ravager's size) can turn farmland back to
+    // dirt when it lands a jump - both checks are gated behind canEntityGrief(), which this event
+    // controls, so forcing it false here for managed mounts stops a ridden ravager from destroying
+    // leaves/crops as it walks/jumps around without having to fight the vanilla logic itself.
+    @SubscribeEvent
+    static void onMobGriefing(EntityMobGriefingEvent event) {
+        if (isManagedMount(event.getEntity())) {
+            event.setCanGrief(false);
         }
     }
 
@@ -305,7 +446,7 @@ public class MountManager {
                 iterator.remove();
 
                 if (player != null) {
-                    summon(player, pending.kind);
+                    summon(player, pending.kind, pending.rarity, pending.stack);
                 }
             } else if (player != null) {
                 // Actionbar countdown while the summon is charging up; only relevant when
@@ -327,6 +468,23 @@ public class MountManager {
         if (mount != null && event.getEntityBeingMounted() == mount) {
             ACTIVE_MOUNTS.remove(player.getUUID());
             mount.discard();
+        }
+    }
+
+    // Unequipping the whistle mid-ride (dragging it out of the Curios screen, it getting dropped
+    // on death, etc.) should dismiss the mount immediately rather than leaving the player stuck
+    // riding a mount their gear no longer justifies. Curios doesn't hook the mutation itself -
+    // it diffs stack contents once a tick and fires this notification after the fact - so the
+    // check has to distinguish a genuine unequip (stack -> empty) from this mod's own inventory
+    // component writing back onto the still-equipped whistle in place (stack content changes but
+    // stays non-empty, see MountManager#writeStorageInventory), which must NOT dismiss the mount.
+    @SubscribeEvent
+    static void onCurioChange(CurioChangeEvent event) {
+        if (!"mount".equals(event.getIdentifier()) || event.getFrom().isEmpty() || !event.getTo().isEmpty()) {
+            return;
+        }
+        if (event.getEntity() instanceof ServerPlayer player) {
+            dismissTrackedMount(player);
         }
     }
 

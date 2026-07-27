@@ -4,6 +4,10 @@ import javax.annotation.Nullable;
 
 import com.novacurono.myfavoritemount.Config;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PlayerRideableJumping;
@@ -11,6 +15,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.frog.Frog;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.CommonHooks;
 
@@ -44,16 +49,41 @@ import net.neoforged.neoforge.common.CommonHooks;
  * and the paddling walk-cycle while actively swimming.
  * <br>
  * Used exclusively by MountManager for the "frog" mount; never spawns naturally.
+ * <br>
+ * waterSpeed/verticalSpeed are read live from the static Config (not baked into a vanilla
+ * Attribute at summon time like speed/jumpStrength are), so their rarity multipliers can't be
+ * "applied once" the way attribute-backed stats' can - they're synced per-instance instead via
+ * the two DATA_*_MULT accessors below (set once by MountManager on summon).
  */
 public class MountFrog extends Frog implements PlayerRideableJumping {
+
+    private static final EntityDataAccessor<Float> DATA_WATER_SPEED_MULT =
+            SynchedEntityData.defineId(MountFrog.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> DATA_VERTICAL_SPEED_MULT =
+            SynchedEntityData.defineId(MountFrog.class, EntityDataSerializers.FLOAT);
 
     private boolean isJumping;
     private float playerJumpPendingScale;
     private boolean ascending;
     private boolean descending;
+    // See MountWolf's javadoc for why handleStartJump (not the jump impulse in tickRidden) is what
+    // sets this, and checkFallDamage() below for how it's used.
+    private double jumpOriginY = Double.NaN;
 
     public MountFrog(EntityType<? extends Frog> entityType, Level level) {
         super(entityType, level);
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_WATER_SPEED_MULT, 1.0F);
+        builder.define(DATA_VERTICAL_SPEED_MULT, 1.0F);
+    }
+
+    public void setSpeedMultipliers(float waterSpeedMult, float verticalSpeedMult) {
+        this.entityData.set(DATA_WATER_SPEED_MULT, waterSpeedMult);
+        this.entityData.set(DATA_VERTICAL_SPEED_MULT, verticalSpeedMult);
     }
 
     @Nullable
@@ -118,7 +148,7 @@ public class MountFrog extends Frog implements PlayerRideableJumping {
             // MOVEMENT_SPEED attribute in when WATER_MOVEMENT_EFFICIENCY > 0 (frogs have 0), so
             // "speed" has no effect here - waterSpeed/verticalSpeed scale the steering input
             // vector directly instead, independently of land speed.
-            double waterSpeed = Config.FROG.waterSpeed.get();
+            double waterSpeed = Config.FROG.waterSpeed.get() * this.entityData.get(DATA_WATER_SPEED_MULT);
             strafe *= (float) waterSpeed;
             forward *= (float) waterSpeed;
 
@@ -126,7 +156,7 @@ public class MountFrog extends Frog implements PlayerRideableJumping {
             // jump near the surface would launch the frog into the air instead of just breaching it.
             float vertical = 0.0F;
             if (this.ascending || this.descending) {
-                double verticalSpeed = Config.FROG.verticalSpeed.get();
+                double verticalSpeed = Config.FROG.verticalSpeed.get() * this.entityData.get(DATA_VERTICAL_SPEED_MULT);
                 vertical = (float) (this.ascending ? verticalSpeed : -verticalSpeed);
             }
             return new Vec3(strafe, vertical, forward);
@@ -154,11 +184,30 @@ public class MountFrog extends Frog implements PlayerRideableJumping {
 
     @Override
     public void handleStartJump(int jumpPower) {
-        // Actual jump physics run in tickRidden once grounded; nothing to do here.
+        // Deliberately unconditional (no isControlledByLocalInstance() guard) - this is the one
+        // PlayerRideableJumping callback that runs on the server's own authoritative copy of this
+        // entity (see MountWolf's javadoc), which is what checkFallDamage() below needs. Matters
+        // even more here than for the other mounts, since the frog's jump is meant to go high.
+        this.jumpOriginY = this.getY();
     }
 
     @Override
     public void handleStopJump() {
         // No cosmetic wind-down needed.
+    }
+
+    // See MountWolf#checkFallDamage - identical logic, reduces fall damage by however far this
+    // landing is above the elevation the current jump started from. The fallDistance > 0.0F check
+    // is required - see MountWolf's comment for why (without it, the fix silently no-ops on every
+    // jump because of a structural one-tick "still grounded" packet that arrives right after the
+    // jump request but before the mount has actually left the ground).
+    @Override
+    protected void checkFallDamage(double y, boolean onGround, BlockState state, BlockPos pos) {
+        if (onGround && this.fallDistance > 0.0F && !Double.isNaN(this.jumpOriginY)) {
+            double descentBelowJumpOrigin = this.jumpOriginY - this.getY();
+            this.fallDistance = (float) Math.max(0.0, Math.min(this.fallDistance, descentBelowJumpOrigin));
+            this.jumpOriginY = Double.NaN;
+        }
+        super.checkFallDamage(y, onGround, state, pos);
     }
 }

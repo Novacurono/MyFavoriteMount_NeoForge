@@ -13,7 +13,10 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "myfavoritemount:frog_whistle"
+          "name": "myfavoritemount:frog_whistle",
+          "functions": [
+            { "function": "myfavoritemount:set_mount_rarity" }
+          ]
         }
       ]
     }

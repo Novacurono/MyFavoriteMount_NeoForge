@@ -13,7 +13,10 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "myfavoritemount:panda_whistle"
+          "name": "myfavoritemount:panda_whistle",
+          "functions": [
+            { "function": "myfavoritemount:set_mount_rarity" }
+          ]
         }
       ]
     }

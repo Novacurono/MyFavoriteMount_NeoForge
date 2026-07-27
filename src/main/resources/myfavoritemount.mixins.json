@@ -5,6 +5,9 @@
   "mixins": [
     "MixinAbstractHorse"
   ],
+  "client": [
+    "MixinMultiPlayerGameMode"
+  ],
   "injectors": {
     "defaultRequire": 1
   },

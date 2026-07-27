@@ -6,10 +6,16 @@ import com.mojang.logging.LogUtils;
 import com.novacurono.myfavoritemount.entity.MountAxolotl;
 import com.novacurono.myfavoritemount.entity.MountFrog;
 import com.novacurono.myfavoritemount.entity.MountPanda;
+import com.novacurono.myfavoritemount.entity.MountPolarBear;
+import com.novacurono.myfavoritemount.entity.MountRavager;
+import com.novacurono.myfavoritemount.entity.MountSniffer;
 import com.novacurono.myfavoritemount.entity.MountWolf;
 import com.novacurono.myfavoritemount.item.MountWhistleItem;
+import com.novacurono.myfavoritemount.loot.ModLootFunctions;
 import com.novacurono.myfavoritemount.mount.MountManager;
+import com.novacurono.myfavoritemount.network.OpenMountInventoryPayload;
 import com.novacurono.myfavoritemount.network.SummonMountPayload;
+import com.novacurono.myfavoritemount.rarity.ModDataComponents;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -62,6 +68,12 @@ public class MyFavoriteMount {
             "panda_whistle", MountWhistleItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
     public static final DeferredItem<MountWhistleItem> FROG_WHISTLE = ITEMS.registerItem(
             "frog_whistle", MountWhistleItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
+    public static final DeferredItem<MountWhistleItem> RAVAGER_WHISTLE = ITEMS.registerItem(
+            "ravager_whistle", MountWhistleItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
+    public static final DeferredItem<MountWhistleItem> POLAR_BEAR_WHISTLE = ITEMS.registerItem(
+            "polar_bear_whistle", MountWhistleItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
+    public static final DeferredItem<MountWhistleItem> SNIFFER_WHISTLE = ITEMS.registerItem(
+            "sniffer_whistle", MountWhistleItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
 
     // Custom rideable wolf used for the (big) wolf mount; vanilla wolves have no riding controls at all.
     public static final DeferredHolder<EntityType<?>, EntityType<MountWolf>> MOUNT_WOLF = ENTITY_TYPES.register(
@@ -97,6 +109,38 @@ public class MyFavoriteMount {
                     .clientTrackingRange(10)
                     .build("myfavoritemount:mount_frog"));
 
+    // Custom rideable ravager with actual riding controls; vanilla ravagers have no player riding
+    // controls (raiders "riding" one just sit passively while its own AI drives it). Size/seat
+    // height copied from vanilla's own EntityType.RAVAGER registration.
+    public static final DeferredHolder<EntityType<?>, EntityType<MountRavager>> MOUNT_RAVAGER = ENTITY_TYPES.register(
+            "mount_ravager", () -> EntityType.Builder.of(MountRavager::new, MobCategory.MONSTER)
+                    .sized(1.95F, 2.2F)
+                    .passengerAttachments(new Vec3(0.0, 2.2625, -0.0625))
+                    .clientTrackingRange(10)
+                    .build("myfavoritemount:mount_ravager"));
+
+    // Custom rideable polar bear with actual riding controls and a storage inventory; vanilla
+    // polar bears have no riding controls. Size copied from vanilla's own EntityType.POLAR_BEAR
+    // registration; vanilla never sets its own passengerAttachments (it's never rideable), so this
+    // reuses the same (0, height, 0) fallback vanilla would compute on its own.
+    public static final DeferredHolder<EntityType<?>, EntityType<MountPolarBear>> MOUNT_POLAR_BEAR = ENTITY_TYPES.register(
+            "mount_polar_bear", () -> EntityType.Builder.of(MountPolarBear::new, MobCategory.CREATURE)
+                    .sized(1.4F, 1.4F)
+                    .passengerAttachments(new Vec3(0.0, 1.4, 0.0))
+                    .clientTrackingRange(10)
+                    .build("myfavoritemount:mount_polar_bear"));
+
+    // Custom rideable sniffer with actual riding controls and a storage inventory; vanilla
+    // sniffers have no riding controls. Size/eye height/seat height all copied from vanilla's own
+    // EntityType.SNIFFER registration.
+    public static final DeferredHolder<EntityType<?>, EntityType<MountSniffer>> MOUNT_SNIFFER = ENTITY_TYPES.register(
+            "mount_sniffer", () -> EntityType.Builder.of(MountSniffer::new, MobCategory.CREATURE)
+                    .sized(1.9F, 1.75F)
+                    .eyeHeight(1.05F)
+                    .passengerAttachments(2.09375F)
+                    .clientTrackingRange(10)
+                    .build("myfavoritemount:mount_sniffer"));
+
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MOUNT_TAB = CREATIVE_MODE_TABS.register(
             "mount_tab", () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.myfavoritemount"))
@@ -108,6 +152,9 @@ public class MyFavoriteMount {
                         output.accept(AXOLOTL_WHISTLE.get());
                         output.accept(PANDA_WHISTLE.get());
                         output.accept(FROG_WHISTLE.get());
+                        output.accept(RAVAGER_WHISTLE.get());
+                        output.accept(POLAR_BEAR_WHISTLE.get());
+                        output.accept(SNIFFER_WHISTLE.get());
                     }).build());
 
     // The constructor for the mod class is the first code that is run when your mod is loaded.
@@ -117,6 +164,8 @@ public class MyFavoriteMount {
         ITEMS.register(modEventBus);
         ENTITY_TYPES.register(modEventBus);
         CREATIVE_MODE_TABS.register(modEventBus);
+        ModDataComponents.DATA_COMPONENT_TYPES.register(modEventBus);
+        ModLootFunctions.LOOT_FUNCTIONS.register(modEventBus);
 
         // Register default attributes for our custom entities
         modEventBus.addListener(this::registerAttributes);
@@ -124,8 +173,17 @@ public class MyFavoriteMount {
         // Register our network payload used by the summon keybind
         modEventBus.addListener(this::registerPayloads);
 
-        // Register our mod's ModConfigSpec so that FML can create and load the config file for us
-        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
+        // One file per mount plus one shared file, all under config/MyFavoriteMount/ - see
+        // Config's class javadoc for why.
+        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC_COMMON, "MyFavoriteMount/common.toml");
+        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC_HORSE, "MyFavoriteMount/horse.toml");
+        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC_WOLF, "MyFavoriteMount/wolf.toml");
+        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC_PANDA, "MyFavoriteMount/panda.toml");
+        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC_FROG, "MyFavoriteMount/frog.toml");
+        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC_AXOLOTL, "MyFavoriteMount/axolotl.toml");
+        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC_RAVAGER, "MyFavoriteMount/ravager.toml");
+        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC_POLAR_BEAR, "MyFavoriteMount/polar_bear.toml");
+        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC_SNIFFER, "MyFavoriteMount/sniffer.toml");
     }
 
     private void registerAttributes(EntityAttributeCreationEvent event) {
@@ -133,6 +191,9 @@ public class MyFavoriteMount {
         event.put(MOUNT_AXOLOTL.get(), Axolotl.createAttributes().build());
         event.put(MOUNT_PANDA.get(), Panda.createAttributes().build());
         event.put(MOUNT_FROG.get(), Frog.createAttributes().build());
+        event.put(MOUNT_RAVAGER.get(), MountRavager.createAttributes().build());
+        event.put(MOUNT_POLAR_BEAR.get(), MountPolarBear.createAttributes().build());
+        event.put(MOUNT_SNIFFER.get(), MountSniffer.createAttributes().build());
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent event) {
@@ -141,6 +202,12 @@ public class MyFavoriteMount {
                 (payload, context) -> {
                     if (context.player() instanceof ServerPlayer serverPlayer) {
                         MountManager.toggle(serverPlayer);
+                    }
+                });
+        registrar.playToServer(OpenMountInventoryPayload.TYPE, OpenMountInventoryPayload.STREAM_CODEC,
+                (payload, context) -> {
+                    if (context.player() instanceof ServerPlayer serverPlayer) {
+                        MountManager.openStorage(serverPlayer);
                     }
                 });
     }

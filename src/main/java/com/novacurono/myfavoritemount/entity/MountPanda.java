@@ -2,6 +2,7 @@ package com.novacurono.myfavoritemount.entity;
 
 import javax.annotation.Nullable;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PlayerRideableJumping;
@@ -9,6 +10,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.Panda;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.CommonHooks;
 
@@ -19,12 +21,18 @@ import net.neoforged.neoforge.common.CommonHooks;
  * {@link PlayerRideableJumping} is exactly what we want here (unlike the axolotl's continuous
  * ascend/descend, this is a one-shot jump just like a horse's).
  * <br>
+ * {@code checkFallDamage()} is overridden together with {@code handleStartJump()} so that landing
+ * from this mount's own jump doesn't hurt it, while a genuine fall (e.g. walking off a ledge) still
+ * does - see MountWolf's javadoc for exactly why {@code handleStartJump} (and not the jump impulse
+ * in {@code tickRidden}) is what has to record the takeoff elevation.
+ * <br>
  * Used exclusively by MountManager for the "panda" mount; never spawns naturally.
  */
 public class MountPanda extends Panda implements PlayerRideableJumping {
 
     private boolean isJumping;
     private float playerJumpPendingScale;
+    private double jumpOriginY = Double.NaN;
 
     public MountPanda(EntityType<? extends Panda> entityType, Level level) {
         super(entityType, level);
@@ -87,11 +95,29 @@ public class MountPanda extends Panda implements PlayerRideableJumping {
 
     @Override
     public void handleStartJump(int jumpPower) {
-        // Actual jump physics run in tickRidden once grounded; nothing to do here.
+        // Deliberately unconditional (no isControlledByLocalInstance() guard) - this is the one
+        // PlayerRideableJumping callback that runs on the server's own authoritative copy of this
+        // entity (see MountWolf's javadoc), which is what checkFallDamage() below needs.
+        this.jumpOriginY = this.getY();
     }
 
     @Override
     public void handleStopJump() {
         // No cosmetic wind-down needed.
+    }
+
+    // See MountWolf#checkFallDamage - identical logic, reduces fall damage by however far this
+    // landing is above the elevation the current jump started from. The fallDistance > 0.0F check
+    // is required - see MountWolf's comment for why (without it, the fix silently no-ops on every
+    // jump because of a structural one-tick "still grounded" packet that arrives right after the
+    // jump request but before the mount has actually left the ground).
+    @Override
+    protected void checkFallDamage(double y, boolean onGround, BlockState state, BlockPos pos) {
+        if (onGround && this.fallDistance > 0.0F && !Double.isNaN(this.jumpOriginY)) {
+            double descentBelowJumpOrigin = this.jumpOriginY - this.getY();
+            this.fallDistance = (float) Math.max(0.0, Math.min(this.fallDistance, descentBelowJumpOrigin));
+            this.jumpOriginY = Double.NaN;
+        }
+        super.checkFallDamage(y, onGround, state, pos);
     }
 }

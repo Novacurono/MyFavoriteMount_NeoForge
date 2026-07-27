@@ -4,6 +4,7 @@ import org.lwjgl.glfw.GLFW;
 
 import com.novacurono.myfavoritemount.entity.MountAxolotl;
 import com.novacurono.myfavoritemount.entity.MountFrog;
+import com.novacurono.myfavoritemount.network.OpenMountInventoryPayload;
 import com.novacurono.myfavoritemount.network.SummonMountPayload;
 
 import net.minecraft.client.KeyMapping;
@@ -11,6 +12,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.AxolotlRenderer;
 import net.minecraft.client.renderer.entity.FrogRenderer;
 import net.minecraft.client.renderer.entity.PandaRenderer;
+import net.minecraft.client.renderer.entity.PolarBearRenderer;
+import net.minecraft.client.renderer.entity.RavagerRenderer;
+import net.minecraft.client.renderer.entity.SnifferRenderer;
 import net.minecraft.client.renderer.entity.WolfRenderer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -41,6 +45,12 @@ public class MyFavoriteMountClient {
     public static final KeyMapping DIVE_KEY =
             new KeyMapping("key.myfavoritemount.dive", GLFW.GLFW_KEY_LEFT_CONTROL, KEY_CATEGORY);
 
+    // Default binding: O. Opens the ravager's storage inventory while riding it. A dedicated key
+    // is needed because a player can never raycast-target the entity they're currently riding, so
+    // right-click-to-interact never reaches it.
+    public static final KeyMapping OPEN_MOUNT_INVENTORY_KEY =
+            new KeyMapping("key.myfavoritemount.open_mount_inventory", GLFW.GLFW_KEY_O, KEY_CATEGORY);
+
     public MyFavoriteMountClient(ModContainer container) {
         // Allows NeoForge to create a config screen for this mod's configs.
         // The config screen is accessed by going to the Mods screen > clicking on your mod > clicking on config.
@@ -52,17 +62,21 @@ public class MyFavoriteMountClient {
     static void onRegisterKeyMappings(RegisterKeyMappingsEvent event) {
         event.register(SUMMON_MOUNT_KEY);
         event.register(DIVE_KEY);
+        event.register(OPEN_MOUNT_INVENTORY_KEY);
     }
 
-    // MountWolf/MountAxolotl/MountPanda/MountFrog extend their vanilla counterparts, so the
-    // vanilla renderers already know how to draw them - including picking the right texture for
-    // the Axolotl.Variant/Frog variant we set.
+    // MountWolf/MountAxolotl/MountPanda/MountFrog/MountRavager extend their vanilla counterparts,
+    // so the vanilla renderers already know how to draw them - including picking the right
+    // texture for the Axolotl.Variant/Frog variant we set.
     @SubscribeEvent
     static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(MyFavoriteMount.MOUNT_WOLF.get(), WolfRenderer::new);
         event.registerEntityRenderer(MyFavoriteMount.MOUNT_AXOLOTL.get(), AxolotlRenderer::new);
         event.registerEntityRenderer(MyFavoriteMount.MOUNT_PANDA.get(), PandaRenderer::new);
         event.registerEntityRenderer(MyFavoriteMount.MOUNT_FROG.get(), FrogRenderer::new);
+        event.registerEntityRenderer(MyFavoriteMount.MOUNT_RAVAGER.get(), RavagerRenderer::new);
+        event.registerEntityRenderer(MyFavoriteMount.MOUNT_POLAR_BEAR.get(), PolarBearRenderer::new);
+        event.registerEntityRenderer(MyFavoriteMount.MOUNT_SNIFFER.get(), SnifferRenderer::new);
     }
 
     @SubscribeEvent
@@ -75,6 +89,10 @@ public class MyFavoriteMountClient {
 
         while (SUMMON_MOUNT_KEY.consumeClick()) {
             PacketDistributor.sendToServer(new SummonMountPayload());
+        }
+
+        while (OPEN_MOUNT_INVENTORY_KEY.consumeClick()) {
+            PacketDistributor.sendToServer(new OpenMountInventoryPayload());
         }
 
         // Riding physics run client-side on whichever client controls the rider (see
