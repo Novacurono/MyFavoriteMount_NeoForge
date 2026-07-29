@@ -9,10 +9,18 @@ import com.novacurono.myfavoritemount.network.SummonMountPayload;
 
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.entity.AxolotlRenderer;
+import net.minecraft.client.renderer.entity.CamelRenderer;
+import net.minecraft.client.renderer.entity.CatRenderer;
+import net.minecraft.client.renderer.entity.FoxRenderer;
 import net.minecraft.client.renderer.entity.FrogRenderer;
+import net.minecraft.client.renderer.entity.GoatRenderer;
+import net.minecraft.client.renderer.entity.HorseRenderer;
+import net.minecraft.client.renderer.entity.LlamaRenderer;
 import net.minecraft.client.renderer.entity.PandaRenderer;
 import net.minecraft.client.renderer.entity.PolarBearRenderer;
+import net.minecraft.client.renderer.entity.RabbitRenderer;
 import net.minecraft.client.renderer.entity.RavagerRenderer;
 import net.minecraft.client.renderer.entity.SnifferRenderer;
 import net.minecraft.client.renderer.entity.WolfRenderer;
@@ -77,6 +85,15 @@ public class MyFavoriteMountClient {
         event.registerEntityRenderer(MyFavoriteMount.MOUNT_RAVAGER.get(), RavagerRenderer::new);
         event.registerEntityRenderer(MyFavoriteMount.MOUNT_POLAR_BEAR.get(), PolarBearRenderer::new);
         event.registerEntityRenderer(MyFavoriteMount.MOUNT_SNIFFER.get(), SnifferRenderer::new);
+        event.registerEntityRenderer(MyFavoriteMount.MOUNT_CAT.get(), CatRenderer::new);
+        event.registerEntityRenderer(MyFavoriteMount.MOUNT_FOX.get(), FoxRenderer::new);
+        event.registerEntityRenderer(MyFavoriteMount.MOUNT_RABBIT.get(), RabbitRenderer::new);
+        event.registerEntityRenderer(MyFavoriteMount.MOUNT_HORSE.get(), HorseRenderer::new);
+        event.registerEntityRenderer(MyFavoriteMount.MOUNT_CAMEL.get(),
+                context -> new CamelRenderer(context, ModelLayers.CAMEL));
+        event.registerEntityRenderer(MyFavoriteMount.MOUNT_LLAMA.get(),
+                context -> new LlamaRenderer(context, ModelLayers.LLAMA));
+        event.registerEntityRenderer(MyFavoriteMount.MOUNT_GOAT.get(), GoatRenderer::new);
     }
 
     @SubscribeEvent

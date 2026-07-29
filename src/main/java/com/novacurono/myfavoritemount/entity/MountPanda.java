@@ -2,13 +2,25 @@ package com.novacurono.myfavoritemount.entity;
 
 import javax.annotation.Nullable;
 
+import com.novacurono.myfavoritemount.MyFavoriteMount;
+import com.novacurono.myfavoritemount.mount.MountManager;
+
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.Entity.RemovalReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PlayerRideableJumping;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.Panda;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -26,16 +38,85 @@ import net.neoforged.neoforge.common.CommonHooks;
  * does - see MountWolf's javadoc for exactly why {@code handleStartJump} (and not the jump impulse
  * in {@code tickRidden}) is what has to record the takeoff elevation.
  * <br>
+ * Also carries a storage inventory - see MountRavager's class javadoc for the detailed reasoning
+ * (the inventory lives in the equipped whistle's CONTAINER component, not on this short-lived
+ * entity).
+ * <br>
  * Used exclusively by MountManager for the "panda" mount; never spawns naturally.
  */
-public class MountPanda extends Panda implements PlayerRideableJumping {
+public class MountPanda extends Panda implements PlayerRideableJumping, StorageMount {
 
     private boolean isJumping;
     private float playerJumpPendingScale;
     private double jumpOriginY = Double.NaN;
 
+    // Populated once at summon time from the equipped whistle's CONTAINER component (see
+    // MountManager#summon / initInventory below) and written back to that same whistle on every
+    // change, so the whistle - not this short-lived entity - is the actual source of truth.
+    private SimpleContainer inventory = new SimpleContainer(27);
+
+    // Set once by MountManager#summon right after creation. Used instead of getFirstPassenger()
+    // for inventory persistence/menu-closing - see MountRavager's owner field for why.
+    @Nullable
+    private ServerPlayer owner;
+
     public MountPanda(EntityType<? extends Panda> entityType, Level level) {
         super(entityType, level);
+    }
+
+    @Override
+    public void setOwner(ServerPlayer owner) {
+        this.owner = owner;
+    }
+
+    @Override
+    public void initInventory(int slots, ItemContainerContents contents) {
+        int size = Math.max(9, (Math.max(1, slots) / 9) * 9);
+        SimpleContainer newInventory = new SimpleContainer(size);
+        contents.copyInto(newInventory.getItems());
+        newInventory.addListener(container -> this.persistInventory());
+        this.inventory = newInventory;
+    }
+
+    private void persistInventory() {
+        if (!this.level().isClientSide && this.owner != null) {
+            MountManager.writeStorageInventory(this.owner, MyFavoriteMount.PANDA_WHISTLE.get(), this.inventory);
+        }
+    }
+
+    // See MountRavager#remove - identical logic, closes the rider's open storage menu the instant
+    // this entity is removed for any reason so a change made in a still-open orphaned menu can
+    // never fail to persist.
+    @Override
+    public void remove(RemovalReason reason) {
+        super.remove(reason);
+        if (this.owner != null && this.owner.containerMenu instanceof ChestMenu chestMenu
+                && chestMenu.getContainer() == this.inventory) {
+            this.owner.closeContainer();
+        }
+    }
+
+    @Override
+    public void openInventoryMenu(ServerPlayer player) {
+        if (player != this.getFirstPassenger()) {
+            return;
+        }
+        player.openMenu(new SimpleMenuProvider(
+                (containerId, playerInventory, menuPlayer) -> new ChestMenu(
+                        menuTypeFor(this.inventory.getContainerSize()), containerId, playerInventory,
+                        this.inventory, this.inventory.getContainerSize() / 9),
+                Component.translatable("container.myfavoritemount.panda_storage")));
+    }
+
+    private static MenuType<ChestMenu> menuTypeFor(int slots) {
+        return switch (Mth.clamp(slots / 9, 1, 6)) {
+            case 1 -> MenuType.GENERIC_9x1;
+            case 2 -> MenuType.GENERIC_9x2;
+            case 3 -> MenuType.GENERIC_9x3;
+            case 4 -> MenuType.GENERIC_9x4;
+            case 5 -> MenuType.GENERIC_9x5;
+            default -> MenuType.GENERIC_9x6;
+        };
     }
 
     @Nullable

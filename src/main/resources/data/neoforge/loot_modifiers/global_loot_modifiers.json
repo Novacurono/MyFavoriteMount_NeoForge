@@ -8,6 +8,9 @@
     "myfavoritemount:frog_whistle_loot",
     "myfavoritemount:ravager_whistle_loot",
     "myfavoritemount:sniffer_whistle_loot",
-    "myfavoritemount:polar_bear_whistle_loot"
+    "myfavoritemount:polar_bear_whistle_loot",
+    "myfavoritemount:cat_whistle_loot",
+    "myfavoritemount:rabbit_whistle_loot",
+    "myfavoritemount:camel_whistle_loot"
   ]
 }

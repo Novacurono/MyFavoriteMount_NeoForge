@@ -3,7 +3,8 @@
   "package": "com.novacurono.myfavoritemount.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "MixinAbstractHorse"
+    "MixinAbstractHorse",
+    "MixinCamel"
   ],
   "client": [
     "MixinMultiPlayerGameMode"

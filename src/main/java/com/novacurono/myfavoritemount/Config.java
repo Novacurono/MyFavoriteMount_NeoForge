@@ -21,6 +21,12 @@ public class Config {
     private static final ModConfigSpec.Builder RAVAGER_BUILDER = new ModConfigSpec.Builder();
     private static final ModConfigSpec.Builder POLAR_BEAR_BUILDER = new ModConfigSpec.Builder();
     private static final ModConfigSpec.Builder SNIFFER_BUILDER = new ModConfigSpec.Builder();
+    private static final ModConfigSpec.Builder CAT_BUILDER = new ModConfigSpec.Builder();
+    private static final ModConfigSpec.Builder FOX_BUILDER = new ModConfigSpec.Builder();
+    private static final ModConfigSpec.Builder RABBIT_BUILDER = new ModConfigSpec.Builder();
+    private static final ModConfigSpec.Builder LLAMA_BUILDER = new ModConfigSpec.Builder();
+    private static final ModConfigSpec.Builder CAMEL_BUILDER = new ModConfigSpec.Builder();
+    private static final ModConfigSpec.Builder GOAT_BUILDER = new ModConfigSpec.Builder();
 
     // "+10% per tier from Common" as requested: Uncommon/Rare/Epic default to 1.1/1.2/1.3.
     private static final double RARITY_UNCOMMON_DEFAULT = 1.1;
@@ -546,7 +552,7 @@ public class Config {
     public static final SharedSettings SHARED = defineShared();
     public static final MountSettings HORSE = defineMount(HORSE_BUILDER, 20.0, 0.225, 0.7, 1.0);
     public static final MountSettings WOLF = defineMount(WOLF_BUILDER, 30.0, 0.3, 0.7, 2.0);
-    public static final MountSettings PANDA = defineMount(PANDA_BUILDER, 20.0, 0.225, 0.7, 1.0);
+    public static final InventoryMountSettings PANDA = defineInventoryMount(PANDA_BUILDER, 20.0, 0.225, 0.7, 1.0);
     public static final FrogSettings FROG = defineFrog(FROG_BUILDER);
     public static final AxolotlSettings AXOLOTL = defineAxolotl(AXOLOTL_BUILDER);
     // Ravager/PolarBear/Sniffer all use the same wolf-like base stats and standard (1.0) scale, as
@@ -555,6 +561,24 @@ public class Config {
     public static final InventoryMountSettings RAVAGER = defineInventoryMount(RAVAGER_BUILDER, 30.0, 0.3, 0.7, 1.0);
     public static final InventoryMountSettings POLAR_BEAR = defineInventoryMount(POLAR_BEAR_BUILDER, 30.0, 0.3, 0.7, 1.0);
     public static final InventoryMountSettings SNIFFER = defineInventoryMount(SNIFFER_BUILDER, 30.0, 0.3, 0.7, 1.0);
+    // Cat/Fox are simple mounts like the wolf (no storage inventory) - same wolf-like base stats.
+    // Cat defaults to 3.0 scale (as requested); Fox keeps the standard 2.0 "much bigger" scale
+    // used for every other small-critter mount (wolf/axolotl/frog), since a life-size fox would
+    // look absurd with a rider on it.
+    public static final MountSettings CAT = defineMount(CAT_BUILDER, 30.0, 0.3, 0.7, 3.0);
+    public static final MountSettings FOX = defineMount(FOX_BUILDER, 30.0, 0.3, 0.7, 2.0);
+    // Jump strength matches the frog's (1.4, double standard) as requested - "just as jumpy as the
+    // frog", but with no swim/dive controls, unlike the frog/axolotl.
+    public static final MountSettings RABBIT = defineMount(RABBIT_BUILDER, 30.0, 0.3, 1.4, 3.0);
+    // Llama uses the exact same implementation approach as the horse (raw vanilla entity, no
+    // custom Java subclass - see MountManager#createLlama), so it gets the same baseline stats too.
+    public static final MountSettings LLAMA = defineMount(LLAMA_BUILDER, 20.0, 0.225, 0.7, 1.0);
+    // Camel is a simple mount (no storage inventory - removed by request) - same wolf-like base
+    // stats and standard (1.0) scale as the other new mounts.
+    public static final MountSettings CAMEL = defineMount(CAMEL_BUILDER, 30.0, 0.3, 0.7, 1.0);
+    // Goat is a simple mount (no storage inventory) - same wolf-like base stats, standard (1.0)
+    // scale as requested.
+    public static final MountSettings GOAT = defineMount(GOAT_BUILDER, 30.0, 0.3, 0.7, 1.0);
 
     static final ModConfigSpec SPEC_COMMON = COMMON_BUILDER.build();
     static final ModConfigSpec SPEC_HORSE = HORSE_BUILDER.build();
@@ -565,4 +589,10 @@ public class Config {
     static final ModConfigSpec SPEC_RAVAGER = RAVAGER_BUILDER.build();
     static final ModConfigSpec SPEC_POLAR_BEAR = POLAR_BEAR_BUILDER.build();
     static final ModConfigSpec SPEC_SNIFFER = SNIFFER_BUILDER.build();
+    static final ModConfigSpec SPEC_CAT = CAT_BUILDER.build();
+    static final ModConfigSpec SPEC_FOX = FOX_BUILDER.build();
+    static final ModConfigSpec SPEC_RABBIT = RABBIT_BUILDER.build();
+    static final ModConfigSpec SPEC_LLAMA = LLAMA_BUILDER.build();
+    static final ModConfigSpec SPEC_CAMEL = CAMEL_BUILDER.build();
+    static final ModConfigSpec SPEC_GOAT = GOAT_BUILDER.build();
 }

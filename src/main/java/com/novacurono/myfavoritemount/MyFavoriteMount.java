@@ -4,9 +4,16 @@ import org.slf4j.Logger;
 
 import com.mojang.logging.LogUtils;
 import com.novacurono.myfavoritemount.entity.MountAxolotl;
+import com.novacurono.myfavoritemount.entity.MountCamel;
+import com.novacurono.myfavoritemount.entity.MountCat;
+import com.novacurono.myfavoritemount.entity.MountFox;
 import com.novacurono.myfavoritemount.entity.MountFrog;
+import com.novacurono.myfavoritemount.entity.MountGoat;
+import com.novacurono.myfavoritemount.entity.MountHorse;
+import com.novacurono.myfavoritemount.entity.MountLlama;
 import com.novacurono.myfavoritemount.entity.MountPanda;
 import com.novacurono.myfavoritemount.entity.MountPolarBear;
+import com.novacurono.myfavoritemount.entity.MountRabbit;
 import com.novacurono.myfavoritemount.entity.MountRavager;
 import com.novacurono.myfavoritemount.entity.MountSniffer;
 import com.novacurono.myfavoritemount.entity.MountWolf;
@@ -23,6 +30,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.animal.Panda;
+import net.minecraft.world.entity.animal.camel.Camel;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.entity.animal.horse.Llama;
 import net.minecraft.world.entity.animal.axolotl.Axolotl;
 import net.minecraft.world.entity.animal.frog.Frog;
 import net.minecraft.world.item.CreativeModeTab;
@@ -74,6 +84,18 @@ public class MyFavoriteMount {
             "polar_bear_whistle", MountWhistleItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
     public static final DeferredItem<MountWhistleItem> SNIFFER_WHISTLE = ITEMS.registerItem(
             "sniffer_whistle", MountWhistleItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
+    public static final DeferredItem<MountWhistleItem> CAT_WHISTLE = ITEMS.registerItem(
+            "cat_whistle", MountWhistleItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
+    public static final DeferredItem<MountWhistleItem> FOX_WHISTLE = ITEMS.registerItem(
+            "fox_whistle", MountWhistleItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
+    public static final DeferredItem<MountWhistleItem> RABBIT_WHISTLE = ITEMS.registerItem(
+            "rabbit_whistle", MountWhistleItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
+    public static final DeferredItem<MountWhistleItem> LLAMA_WHISTLE = ITEMS.registerItem(
+            "llama_whistle", MountWhistleItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
+    public static final DeferredItem<MountWhistleItem> CAMEL_WHISTLE = ITEMS.registerItem(
+            "camel_whistle", MountWhistleItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
+    public static final DeferredItem<MountWhistleItem> GOAT_WHISTLE = ITEMS.registerItem(
+            "goat_whistle", MountWhistleItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
 
     // Custom rideable wolf used for the (big) wolf mount; vanilla wolves have no riding controls at all.
     public static final DeferredHolder<EntityType<?>, EntityType<MountWolf>> MOUNT_WOLF = ENTITY_TYPES.register(
@@ -141,6 +163,85 @@ public class MyFavoriteMount {
                     .clientTrackingRange(10)
                     .build("myfavoritemount:mount_sniffer"));
 
+    // Custom rideable cat with actual riding controls; vanilla cats have no riding controls. Size/
+    // eye height/seat height all copied from vanilla's own EntityType.CAT registration.
+    public static final DeferredHolder<EntityType<?>, EntityType<MountCat>> MOUNT_CAT = ENTITY_TYPES.register(
+            "mount_cat", () -> EntityType.Builder.of(MountCat::new, MobCategory.CREATURE)
+                    .sized(0.6F, 0.7F)
+                    .eyeHeight(0.35F)
+                    .passengerAttachments(0.5125F)
+                    .clientTrackingRange(8)
+                    .build("myfavoritemount:mount_cat"));
+
+    // Custom rideable fox with actual riding controls; vanilla foxes have no riding controls. Size/
+    // eye height/seat height all copied from vanilla's own EntityType.FOX registration.
+    public static final DeferredHolder<EntityType<?>, EntityType<MountFox>> MOUNT_FOX = ENTITY_TYPES.register(
+            "mount_fox", () -> EntityType.Builder.of(MountFox::new, MobCategory.CREATURE)
+                    .sized(0.6F, 0.7F)
+                    .eyeHeight(0.4F)
+                    .passengerAttachments(new Vec3(0.0, 0.6375, -0.25))
+                    .clientTrackingRange(8)
+                    .build("myfavoritemount:mount_fox"));
+
+    // Custom rideable rabbit with actual riding controls; vanilla rabbits have no riding controls.
+    // Size/eye height copied from vanilla's own EntityType.RABBIT registration. Unlike the other
+    // mounts, the seat height is deliberately NOT vanilla's computed default (0, height, 0) - that
+    // fallback puts the rider right on top of the tall ears/head, looking like they're sitting on
+    // the rabbit's head instead of its back/shoulders. Lowered here instead.
+    public static final DeferredHolder<EntityType<?>, EntityType<MountRabbit>> MOUNT_RABBIT = ENTITY_TYPES.register(
+            "mount_rabbit", () -> EntityType.Builder.of(MountRabbit::new, MobCategory.CREATURE)
+                    .sized(0.4F, 0.5F)
+                    .eyeHeight(0.425F)
+                    .passengerAttachments(new Vec3(0.0, 0.35, 0.0))
+                    .clientTrackingRange(8)
+                    .build("myfavoritemount:mount_rabbit"));
+
+    // Custom rideable horse, only for the jump fall-damage fix (see MountHorse's class javadoc) -
+    // riding controls themselves need no custom code. Size/eye height/passenger attachment copied
+    // from vanilla's own EntityType.HORSE registration.
+    public static final DeferredHolder<EntityType<?>, EntityType<MountHorse>> MOUNT_HORSE = ENTITY_TYPES.register(
+            "mount_horse", () -> EntityType.Builder.of(MountHorse::new, MobCategory.CREATURE)
+                    .sized(1.3964844F, 1.6F)
+                    .eyeHeight(1.52F)
+                    .passengerAttachments(1.44375F)
+                    .clientTrackingRange(10)
+                    .build("myfavoritemount:mount_horse"));
+
+    // Custom rideable llama, only to disable the vanilla spit-attack AI (see MountLlama's class
+    // javadoc) - riding controls themselves need no custom code, same as the horse mount. Size/eye
+    // height/seat height copied from vanilla's own EntityType.LLAMA registration.
+    public static final DeferredHolder<EntityType<?>, EntityType<MountLlama>> MOUNT_LLAMA = ENTITY_TYPES.register(
+            "mount_llama", () -> EntityType.Builder.of(MountLlama::new, MobCategory.CREATURE)
+                    .sized(0.9F, 1.87F)
+                    .eyeHeight(1.7765F)
+                    .passengerAttachments(new Vec3(0.0, 1.37, -0.3))
+                    .clientTrackingRange(10)
+                    .build("myfavoritemount:mount_llama"));
+
+    // Custom rideable camel (no storage inventory - see MountCamel's class javadoc); vanilla
+    // camels already have full riding/dash controls built in, so this custom class exists only
+    // for the jump fall-damage fix and to identify it for the second-rider exception.
+    // Size/eye height copied from vanilla's own EntityType.CAMEL registration; vanilla sets no
+    // explicit passengerAttachments for it at all (Camel computes seats itself via an overridden
+    // getPassengerAttachmentPoint, inherited unmodified by MountCamel), so none is set here either.
+    public static final DeferredHolder<EntityType<?>, EntityType<MountCamel>> MOUNT_CAMEL = ENTITY_TYPES.register(
+            "mount_camel", () -> EntityType.Builder.of(MountCamel::new, MobCategory.CREATURE)
+                    .sized(1.7F, 2.375F)
+                    .eyeHeight(2.275F)
+                    .clientTrackingRange(10)
+                    .build("myfavoritemount:mount_camel"));
+
+    // Custom rideable goat with actual riding controls; vanilla goats have no riding controls.
+    // Size copied from vanilla's own EntityType.GOAT registration; vanilla sets no explicit eye
+    // height, so this reuses the same computed default (height * 0.85) vanilla would fall back to.
+    public static final DeferredHolder<EntityType<?>, EntityType<MountGoat>> MOUNT_GOAT = ENTITY_TYPES.register(
+            "mount_goat", () -> EntityType.Builder.of(MountGoat::new, MobCategory.CREATURE)
+                    .sized(0.9F, 1.3F)
+                    .eyeHeight(1.105F)
+                    .passengerAttachments(1.1125F)
+                    .clientTrackingRange(10)
+                    .build("myfavoritemount:mount_goat"));
+
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MOUNT_TAB = CREATIVE_MODE_TABS.register(
             "mount_tab", () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.myfavoritemount"))
@@ -155,6 +256,12 @@ public class MyFavoriteMount {
                         output.accept(RAVAGER_WHISTLE.get());
                         output.accept(POLAR_BEAR_WHISTLE.get());
                         output.accept(SNIFFER_WHISTLE.get());
+                        output.accept(CAT_WHISTLE.get());
+                        output.accept(FOX_WHISTLE.get());
+                        output.accept(RABBIT_WHISTLE.get());
+                        output.accept(LLAMA_WHISTLE.get());
+                        output.accept(CAMEL_WHISTLE.get());
+                        output.accept(GOAT_WHISTLE.get());
                     }).build());
 
     // The constructor for the mod class is the first code that is run when your mod is loaded.
@@ -184,6 +291,12 @@ public class MyFavoriteMount {
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC_RAVAGER, "MyFavoriteMount/ravager.toml");
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC_POLAR_BEAR, "MyFavoriteMount/polar_bear.toml");
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC_SNIFFER, "MyFavoriteMount/sniffer.toml");
+        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC_CAT, "MyFavoriteMount/cat.toml");
+        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC_FOX, "MyFavoriteMount/fox.toml");
+        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC_RABBIT, "MyFavoriteMount/rabbit.toml");
+        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC_LLAMA, "MyFavoriteMount/llama.toml");
+        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC_CAMEL, "MyFavoriteMount/camel.toml");
+        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC_GOAT, "MyFavoriteMount/goat.toml");
     }
 
     private void registerAttributes(EntityAttributeCreationEvent event) {
@@ -194,6 +307,15 @@ public class MyFavoriteMount {
         event.put(MOUNT_RAVAGER.get(), MountRavager.createAttributes().build());
         event.put(MOUNT_POLAR_BEAR.get(), MountPolarBear.createAttributes().build());
         event.put(MOUNT_SNIFFER.get(), MountSniffer.createAttributes().build());
+        event.put(MOUNT_CAT.get(), MountCat.createAttributes().build());
+        event.put(MOUNT_FOX.get(), MountFox.createAttributes().build());
+        event.put(MOUNT_RABBIT.get(), MountRabbit.createAttributes().build());
+        // Llama/Camel's own createAttributes() already include everything needed (including
+        // JUMP_STRENGTH, via AbstractHorse), so MountLlama/MountCamel don't need their own wrappers.
+        event.put(MOUNT_HORSE.get(), AbstractHorse.createBaseHorseAttributes().build());
+        event.put(MOUNT_LLAMA.get(), Llama.createAttributes().build());
+        event.put(MOUNT_CAMEL.get(), Camel.createAttributes().build());
+        event.put(MOUNT_GOAT.get(), MountGoat.createAttributes().build());
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent event) {

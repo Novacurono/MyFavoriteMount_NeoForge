@@ -11,9 +11,16 @@ import java.util.function.Supplier;
 import com.novacurono.myfavoritemount.Config;
 import com.novacurono.myfavoritemount.MyFavoriteMount;
 import com.novacurono.myfavoritemount.entity.MountAxolotl;
+import com.novacurono.myfavoritemount.entity.MountCamel;
+import com.novacurono.myfavoritemount.entity.MountCat;
+import com.novacurono.myfavoritemount.entity.MountFox;
 import com.novacurono.myfavoritemount.entity.MountFrog;
+import com.novacurono.myfavoritemount.entity.MountGoat;
+import com.novacurono.myfavoritemount.entity.MountHorse;
+import com.novacurono.myfavoritemount.entity.MountLlama;
 import com.novacurono.myfavoritemount.entity.MountPanda;
 import com.novacurono.myfavoritemount.entity.MountPolarBear;
+import com.novacurono.myfavoritemount.entity.MountRabbit;
 import com.novacurono.myfavoritemount.entity.MountRavager;
 import com.novacurono.myfavoritemount.entity.MountSniffer;
 import com.novacurono.myfavoritemount.entity.MountWolf;
@@ -29,10 +36,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.animal.Rabbit;
 import net.minecraft.world.entity.animal.axolotl.Axolotl;
-import net.minecraft.world.entity.animal.horse.Horse;
+import net.minecraft.world.entity.animal.horse.Llama;
 import net.minecraft.world.entity.animal.horse.Variant;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -71,7 +78,13 @@ public class MountManager {
         FROG(MyFavoriteMount.FROG_WHISTLE, Config.FROG, MountManager::createFrog),
         RAVAGER(MyFavoriteMount.RAVAGER_WHISTLE, Config.RAVAGER, MountManager::createRavager),
         POLAR_BEAR(MyFavoriteMount.POLAR_BEAR_WHISTLE, Config.POLAR_BEAR, MountManager::createPolarBear),
-        SNIFFER(MyFavoriteMount.SNIFFER_WHISTLE, Config.SNIFFER, MountManager::createSniffer);
+        SNIFFER(MyFavoriteMount.SNIFFER_WHISTLE, Config.SNIFFER, MountManager::createSniffer),
+        CAT(MyFavoriteMount.CAT_WHISTLE, Config.CAT, MountManager::createCat),
+        FOX(MyFavoriteMount.FOX_WHISTLE, Config.FOX, MountManager::createFox),
+        RABBIT(MyFavoriteMount.RABBIT_WHISTLE, Config.RABBIT, MountManager::createRabbit),
+        LLAMA(MyFavoriteMount.LLAMA_WHISTLE, Config.LLAMA, MountManager::createLlama),
+        CAMEL(MyFavoriteMount.CAMEL_WHISTLE, Config.CAMEL, MountManager::createCamel),
+        GOAT(MyFavoriteMount.GOAT_WHISTLE, Config.GOAT, MountManager::createGoat);
 
         private final Supplier<? extends Item> item;
         private final Config.CommonMountSettings settings;
@@ -245,8 +258,8 @@ public class MountManager {
         ACTIVE_MOUNTS.put(player.getUUID(), mount);
     }
 
-    private static Horse createHorse(ServerLevel level, ServerPlayer player) {
-        Horse horse = EntityType.HORSE.create(level);
+    private static MountHorse createHorse(ServerLevel level, ServerPlayer player) {
+        MountHorse horse = MyFavoriteMount.MOUNT_HORSE.get().create(level);
 
         if (horse == null) {
             return null;
@@ -329,6 +342,81 @@ public class MountManager {
         return sniffer;
     }
 
+    private static MountCat createCat(ServerLevel level, ServerPlayer player) {
+        MountCat cat = MyFavoriteMount.MOUNT_CAT.get().create(level);
+
+        if (cat == null) {
+            return null;
+        }
+        cat.tame(player);
+        cat.setAge(0);
+        return cat;
+    }
+
+    private static MountFox createFox(ServerLevel level, ServerPlayer player) {
+        // Fox isn't a TamableAnimal (no owner concept in vanilla), so there's no .tame() call here
+        // unlike createCat()/createWolf().
+        MountFox fox = MyFavoriteMount.MOUNT_FOX.get().create(level);
+
+        if (fox == null) {
+            return null;
+        }
+        fox.setAge(0);
+        return fox;
+    }
+
+    private static MountRabbit createRabbit(ServerLevel level, ServerPlayer player) {
+        MountRabbit rabbit = MyFavoriteMount.MOUNT_RABBIT.get().create(level);
+
+        if (rabbit == null) {
+            return null;
+        }
+        // BROWN is also the synced-data default, but set it explicitly so this can never end up
+        // as the hostile EVIL ("killer bunny") variant regardless of future changes elsewhere.
+        rabbit.setVariant(Rabbit.Variant.BROWN);
+        rabbit.setAge(0);
+        return rabbit;
+    }
+
+    private static MountLlama createLlama(ServerLevel level, ServerPlayer player) {
+        // MountLlama's only purpose is disabling the vanilla spit-attack AI (see its class
+        // javadoc); riding controls need no custom code at all (Llama extends AbstractHorse, so
+        // MixinAbstractHorse's isSaddled()-forcing already makes it fully controllable, exactly
+        // like the horse/camel mounts).
+        MountLlama llama = MyFavoriteMount.MOUNT_LLAMA.get().create(level);
+
+        if (llama == null) {
+            return null;
+        }
+        llama.setVariant(Llama.Variant.BROWN);
+        llama.setTamed(true);
+        llama.setOwnerUUID(player.getUUID());
+        llama.setAge(0);
+        return llama;
+    }
+
+    private static MountCamel createCamel(ServerLevel level, ServerPlayer player) {
+        MountCamel camel = MyFavoriteMount.MOUNT_CAMEL.get().create(level);
+
+        if (camel == null) {
+            return null;
+        }
+        // Camel.isTamed() is hardcoded to always return true in vanilla, so unlike createLlama()/
+        // createWolf()/createCat() there's no explicit taming call here.
+        camel.setAge(0);
+        return camel;
+    }
+
+    private static MountGoat createGoat(ServerLevel level, ServerPlayer player) {
+        MountGoat goat = MyFavoriteMount.MOUNT_GOAT.get().create(level);
+
+        if (goat == null) {
+            return null;
+        }
+        goat.setAge(0);
+        return goat;
+    }
+
     private static void dismissTrackedMount(ServerPlayer player) {
         Mob existing = ACTIVE_MOUNTS.remove(player.getUUID());
 
@@ -361,9 +449,17 @@ public class MountManager {
     // The ravager's storage inventory has its own dedicated keybind/packet instead of relying on
     // this interaction (see openStorage()) since a rider can never actually raycast-target the
     // entity they're currently sitting on.
+    // <br>
+    // The one exception: a mount with room for more than one rider (currently only the camel)
+    // lets any other player climb on as a passive extra passenger - handled ourselves via
+    // startRiding() rather than letting the click fall through to vanilla's own mobInteract, so
+    // nothing else (feeding, taming, etc.) can slip through alongside it. That second rider has no
+    // control (only getFirstPassenger(), the driver seat, does) and, for the camel specifically,
+    // nothing to interact with either way since it carries no storage.
     @SubscribeEvent
     static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
         if (isManagedMount(event.getTarget())) {
+            tryAddExtraPassenger(event.getTarget(), event.getEntity());
             event.setCanceled(true);
         }
     }
@@ -371,7 +467,18 @@ public class MountManager {
     @SubscribeEvent
     static void onEntityInteractSpecific(PlayerInteractEvent.EntityInteractSpecific event) {
         if (isManagedMount(event.getTarget())) {
+            tryAddExtraPassenger(event.getTarget(), event.getEntity());
             event.setCanceled(true);
+        }
+    }
+
+    // Entity#canAddPassenger is protected (can't be called from here), and startRiding(..., true)
+    // skips that check entirely when forced - so the 2-seat cap has to be enforced explicitly
+    // here instead of delegating to vanilla. Camel is currently the only managed mount kind that
+    // supports a second rider at all, so this is intentionally specific rather than generic.
+    private static void tryAddExtraPassenger(Entity target, Player player) {
+        if (target instanceof MountCamel && !target.getPassengers().contains(player) && target.getPassengers().size() < 2) {
+            player.startRiding(target, true);
         }
     }
 
@@ -471,17 +578,29 @@ public class MountManager {
         }
     }
 
-    // Unequipping the whistle mid-ride (dragging it out of the Curios screen, it getting dropped
-    // on death, etc.) should dismiss the mount immediately rather than leaving the player stuck
-    // riding a mount their gear no longer justifies. Curios doesn't hook the mutation itself -
-    // it diffs stack contents once a tick and fires this notification after the fact - so the
-    // check has to distinguish a genuine unequip (stack -> empty) from this mod's own inventory
-    // component writing back onto the still-equipped whistle in place (stack content changes but
-    // stays non-empty, see MountManager#writeStorageInventory), which must NOT dismiss the mount.
+    // Unequipping the whistle mid-ride (dragging it out of the Curios screen, swapping in a
+    // different whistle, it getting dropped on death, etc.) should dismiss the mount immediately
+    // rather than leaving the player stuck riding a mount their gear no longer justifies. Curios
+    // doesn't hook the mutation itself - it diffs stack contents once a tick and fires this
+    // notification after the fact - so the check has to distinguish a genuine change (stack ->
+    // empty, or swapped for a different whistle) from this mod's own inventory component writing
+    // back onto the still-equipped whistle in place (same whistle, only its CONTAINER component
+    // changes, see MountManager#writeStorageInventory), which must NOT dismiss the mount. Compare
+    // both stacks with CONTAINER stripped so that self-write-back is the only case treated as "no
+    // real change".
     @SubscribeEvent
     static void onCurioChange(CurioChangeEvent event) {
-        if (!"mount".equals(event.getIdentifier()) || event.getFrom().isEmpty() || !event.getTo().isEmpty()) {
+        if (!"mount".equals(event.getIdentifier()) || event.getFrom().isEmpty()) {
             return;
+        }
+        if (!event.getTo().isEmpty()) {
+            ItemStack from = event.getFrom().copy();
+            ItemStack to = event.getTo().copy();
+            from.remove(DataComponents.CONTAINER);
+            to.remove(DataComponents.CONTAINER);
+            if (ItemStack.isSameItemSameComponents(from, to)) {
+                return;
+            }
         }
         if (event.getEntity() instanceof ServerPlayer player) {
             dismissTrackedMount(player);
