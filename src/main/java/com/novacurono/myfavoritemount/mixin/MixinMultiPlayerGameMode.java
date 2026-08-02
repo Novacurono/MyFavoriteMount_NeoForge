@@ -5,9 +5,13 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import com.novacurono.myfavoritemount.entity.MountCamel;
+import com.novacurono.myfavoritemount.entity.MountHorse;
+import com.novacurono.myfavoritemount.entity.MountLlama;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
-import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.entity.Entity;
 
 /**
  * Vanilla's inventory keybind (E) doesn't just always open the player's own inventory: the client
@@ -22,13 +26,12 @@ import net.minecraft.world.entity.animal.horse.AbstractHorse;
  * the first place. This makes those managed mounts specifically report "not server controlled"
  * too, so E opens the player's own inventory exactly like it does on the other mounts.
  * <br>
- * Deliberately checking {@code instanceof AbstractHorse} here rather than
- * {@code MountManager.isManagedMount()} (as an earlier version of this mixin did) - see
- * MixinAbstractHorse's javadoc for why that check is always false on every client (its backing map
- * is server-only) and silently disabled this fix entirely. If {@code player.getVehicle()} returns
- * a value at all, the local player is by definition already its passenger, so no extra check is
- * needed here the way MixinAbstractHorse needs one for arbitrary (possibly bystander-viewed)
- * horses.
+ * Checking {@code instanceof MountHorse}/{@code MountLlama}/{@code MountCamel} specifically (rather
+ * than any {@code AbstractHorse}, as an earlier version of this mixin did) so a genuinely tamed
+ * wild horse/llama/camel still opens ITS OWN inventory with E, exactly like vanilla - only our own
+ * managed mounts (whose inventory screen MixinAbstractHorse/MixinCamel actually block) need this
+ * "fall back to the player's own inventory instead" behaviour. See MixinAbstractHorse's javadoc for
+ * why a plain instanceof check is reliable on the client with no network sync needed.
  */
 @Mixin(MultiPlayerGameMode.class)
 public abstract class MixinMultiPlayerGameMode {
@@ -36,7 +39,8 @@ public abstract class MixinMultiPlayerGameMode {
     @Inject(method = "isServerControlledInventory", at = @At("HEAD"), cancellable = true)
     private void myfavoritemount$skipServerControlledInventory(CallbackInfoReturnable<Boolean> cir) {
         var player = Minecraft.getInstance().player;
-        if (player != null && player.getVehicle() instanceof AbstractHorse) {
+        Entity vehicle = player != null ? player.getVehicle() : null;
+        if (vehicle instanceof MountHorse || vehicle instanceof MountLlama || vehicle instanceof MountCamel) {
             cir.setReturnValue(false);
         }
     }

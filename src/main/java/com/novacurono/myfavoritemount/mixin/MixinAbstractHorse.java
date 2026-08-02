@@ -6,7 +6,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import net.minecraft.world.entity.Entity;
+import com.novacurono.myfavoritemount.entity.MountCamel;
+import com.novacurono.myfavoritemount.entity.MountHorse;
+import com.novacurono.myfavoritemount.entity.MountLlama;
+
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.player.Player;
 
@@ -17,48 +20,38 @@ import net.minecraft.world.entity.player.Player;
  * exploit (e.g. pressing the "open vehicle inventory" key while riding) at the source, since there
  * is never an actual item to take out even if the inventory screen were opened.
  * <br>
- * Deliberately NOT using {@code MountManager.isManagedMount()} here (as an earlier version of this
- * mixin did): {@code isSaddled()} is called client-side too - it gates
- * {@code AbstractHorse#getControllingPassenger()}, which the RIDER's own client needs locally to
- * know it actually has movement control, and it gates the vanilla saddle render layer for anyone
- * watching. {@code MountManager}'s {@code ACTIVE_MOUNTS} map only ever gets populated server-side
- * (from the summon key's network handler), so on every client it's permanently empty - a
- * client-side check against it silently never matches, which was breaking steering and saddle
- * rendering entirely for the horse/llama/camel mounts specifically (the only ones that rely on
- * vanilla's isSaddled()-gated control path rather than a custom getControllingPassenger()
- * override). Checking for a Player passenger instead works identically on both sides, since
- * passenger/vehicle state is synced to every client.
+ * The check is a plain {@code instanceof} against {@link MountHorse}/{@link MountLlama}/
+ * {@link MountCamel} - our managed horse-family mounts each have their own dedicated entity class
+ * (used for the jump fall-damage fix and, for Llama, disabling the spit attack), so class identity
+ * alone is enough to tell a managed mount apart from a genuinely wild/tamed vanilla horse, llama,
+ * or camel, with no network sync needed: the client already knows an entity's exact Java class
+ * from its EntityType, the same way it knows any other entity's type.
  * <br>
- * Known trade-off: this also affects a genuinely player-saddled wild horse/llama/camel (not one of
- * ours), since there's no client-visible way to tell them apart without adding real network sync.
- * In practice this is harmless for {@code isSaddled()} (already true there anyway) and only matters
- * for {@code openCustomInventoryScreen()}, where a player riding their own real horse would no
- * longer be able to open its inventory while mounted - an acceptable, narrow trade-off against
- * actually fixing the mod's own mounts.
+ * This used to be a client-unsafe {@code MountManager.isManagedMount()} check (broken - its backing
+ * map is server-only, so it silently never matched on any client), then a "has a Player passenger"
+ * heuristic (worked around the sync problem, but over-matched: it also forced isSaddled()=true and
+ * blocked the inventory screen on any genuinely player-ridden wild horse/llama/camel, breaking
+ * normal taming/saddling). The instanceof check has neither problem.
  */
 @Mixin(AbstractHorse.class)
 public abstract class MixinAbstractHorse {
 
     @Inject(method = "isSaddled", at = @At("HEAD"), cancellable = true)
     private void myfavoritemount$forceSaddled(CallbackInfoReturnable<Boolean> cir) {
-        if (myfavoritemount$hasPlayerPassenger()) {
+        if (myfavoritemount$isManagedMount()) {
             cir.setReturnValue(true);
         }
     }
 
     @Inject(method = "openCustomInventoryScreen", at = @At("HEAD"), cancellable = true)
     private void myfavoritemount$blockInventoryScreen(Player player, CallbackInfo ci) {
-        if (myfavoritemount$hasPlayerPassenger()) {
+        if (myfavoritemount$isManagedMount()) {
             ci.cancel();
         }
     }
 
-    private boolean myfavoritemount$hasPlayerPassenger() {
-        for (Entity passenger : ((AbstractHorse) (Object) this).getPassengers()) {
-            if (passenger instanceof Player) {
-                return true;
-            }
-        }
-        return false;
+    private boolean myfavoritemount$isManagedMount() {
+        Object self = (AbstractHorse) (Object) this;
+        return self instanceof MountHorse || self instanceof MountLlama || self instanceof MountCamel;
     }
 }

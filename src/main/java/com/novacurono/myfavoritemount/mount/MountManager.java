@@ -1,9 +1,11 @@
 package com.novacurono.myfavoritemount.mount;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
@@ -11,24 +13,32 @@ import java.util.function.Supplier;
 import com.novacurono.myfavoritemount.Config;
 import com.novacurono.myfavoritemount.MyFavoriteMount;
 import com.novacurono.myfavoritemount.entity.MountAxolotl;
+import com.novacurono.myfavoritemount.entity.MountBee;
 import com.novacurono.myfavoritemount.entity.MountCamel;
 import com.novacurono.myfavoritemount.entity.MountCat;
+import com.novacurono.myfavoritemount.entity.MountCow;
 import com.novacurono.myfavoritemount.entity.MountFox;
 import com.novacurono.myfavoritemount.entity.MountFrog;
+import com.novacurono.myfavoritemount.entity.MountGhast;
 import com.novacurono.myfavoritemount.entity.MountGoat;
+import com.novacurono.myfavoritemount.entity.MountHoglin;
 import com.novacurono.myfavoritemount.entity.MountHorse;
 import com.novacurono.myfavoritemount.entity.MountLlama;
 import com.novacurono.myfavoritemount.entity.MountPanda;
+import com.novacurono.myfavoritemount.entity.MountPig;
 import com.novacurono.myfavoritemount.entity.MountPolarBear;
 import com.novacurono.myfavoritemount.entity.MountRabbit;
 import com.novacurono.myfavoritemount.entity.MountRavager;
+import com.novacurono.myfavoritemount.entity.MountSheep;
 import com.novacurono.myfavoritemount.entity.MountSniffer;
+import com.novacurono.myfavoritemount.entity.MountStrider;
 import com.novacurono.myfavoritemount.entity.MountWolf;
 import com.novacurono.myfavoritemount.entity.StorageMount;
 import com.novacurono.myfavoritemount.rarity.ModDataComponents;
 import com.novacurono.myfavoritemount.rarity.MountRarity;
 
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -49,8 +59,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityMobGriefingEvent;
 import net.neoforged.neoforge.event.entity.EntityMountEvent;
+import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
 import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
@@ -84,7 +96,14 @@ public class MountManager {
         RABBIT(MyFavoriteMount.RABBIT_WHISTLE, Config.RABBIT, MountManager::createRabbit),
         LLAMA(MyFavoriteMount.LLAMA_WHISTLE, Config.LLAMA, MountManager::createLlama),
         CAMEL(MyFavoriteMount.CAMEL_WHISTLE, Config.CAMEL, MountManager::createCamel),
-        GOAT(MyFavoriteMount.GOAT_WHISTLE, Config.GOAT, MountManager::createGoat);
+        GOAT(MyFavoriteMount.GOAT_WHISTLE, Config.GOAT, MountManager::createGoat),
+        PIG(MyFavoriteMount.PIG_WHISTLE, Config.PIG, MountManager::createPig),
+        COW(MyFavoriteMount.COW_WHISTLE, Config.COW, MountManager::createCow),
+        SHEEP(MyFavoriteMount.SHEEP_WHISTLE, Config.SHEEP, MountManager::createSheep),
+        HOGLIN(MyFavoriteMount.HOGLIN_WHISTLE, Config.HOGLIN, MountManager::createHoglin),
+        STRIDER(MyFavoriteMount.STRIDER_WHISTLE, Config.STRIDER, MountManager::createStrider),
+        BEE(MyFavoriteMount.BEE_WHISTLE, Config.BEE, MountManager::createBee),
+        GHAST(MyFavoriteMount.GHAST_WHISTLE, Config.GHAST, MountManager::createGhast);
 
         private final Supplier<? extends Item> item;
         private final Config.CommonMountSettings settings;
@@ -122,6 +141,16 @@ public class MountManager {
 
     private static final Map<UUID, Mob> ACTIVE_MOUNTS = new HashMap<>();
     private static final Map<UUID, PendingSummon> PENDING_SUMMONS = new HashMap<>();
+
+    // Entity UUIDs of managed mounts currently mid-portal-crossing (see onTravelToDimension/
+    // onEntityMount/onEntityJoinLevel) - a mount's own object identity does NOT survive a
+    // dimension change even though its UUID does (Entity#changeDimension discards the old Java
+    // object and constructs a brand new one via EntityType#create, then NBT-copies everything
+    // via restoreFrom()). This set exists purely to bridge that gap: mark the UUID here when the
+    // crossing starts, so the dismount it triggers isn't mistaken for the rider actually getting
+    // off, then use it again in onEntityJoinLevel to recognize the freshly-recreated entity and
+    // re-point ACTIVE_MOUNTS at it instead of the now-discarded original object.
+    private static final Set<UUID> DIMENSION_TRANSIT_MOUNTS = new HashSet<>();
 
     private MountManager() {
     }
@@ -417,6 +446,75 @@ public class MountManager {
         return goat;
     }
 
+    private static MountPig createPig(ServerLevel level, ServerPlayer player) {
+        MountPig pig = MyFavoriteMount.MOUNT_PIG.get().create(level);
+
+        if (pig == null) {
+            return null;
+        }
+        pig.setAge(0);
+        return pig;
+    }
+
+    private static MountCow createCow(ServerLevel level, ServerPlayer player) {
+        MountCow cow = MyFavoriteMount.MOUNT_COW.get().create(level);
+
+        if (cow == null) {
+            return null;
+        }
+        cow.setAge(0);
+        return cow;
+    }
+
+    private static MountSheep createSheep(ServerLevel level, ServerPlayer player) {
+        MountSheep sheep = MyFavoriteMount.MOUNT_SHEEP.get().create(level);
+
+        if (sheep == null) {
+            return null;
+        }
+        // WHITE is also the synced-data default, but set it explicitly for a defined, consistent
+        // look regardless of future changes elsewhere (same reasoning as createRabbit()'s BROWN).
+        sheep.setColor(DyeColor.WHITE);
+        sheep.setAge(0);
+        return sheep;
+    }
+
+    private static MountHoglin createHoglin(ServerLevel level, ServerPlayer player) {
+        MountHoglin hoglin = MyFavoriteMount.MOUNT_HOGLIN.get().create(level);
+
+        if (hoglin == null) {
+            return null;
+        }
+        hoglin.setAge(0);
+        return hoglin;
+    }
+
+    private static MountStrider createStrider(ServerLevel level, ServerPlayer player) {
+        MountStrider strider = MyFavoriteMount.MOUNT_STRIDER.get().create(level);
+
+        if (strider == null) {
+            return null;
+        }
+        strider.setAge(0);
+        return strider;
+    }
+
+    private static MountBee createBee(ServerLevel level, ServerPlayer player) {
+        MountBee bee = MyFavoriteMount.MOUNT_BEE.get().create(level);
+
+        if (bee == null) {
+            return null;
+        }
+        bee.setAge(0);
+        return bee;
+    }
+
+    private static MountGhast createGhast(ServerLevel level, ServerPlayer player) {
+        // Ghast isn't an AgeableMob (no baby variant), so there's no setAge(0) call here unlike
+        // the other flying/ground mounts.
+        return MyFavoriteMount.MOUNT_GHAST.get().create(level);
+    }
+
     private static void dismissTrackedMount(ServerPlayer player) {
         Mob existing = ACTIVE_MOUNTS.remove(player.getUUID());
 
@@ -573,8 +671,66 @@ public class MountManager {
         Mob mount = ACTIVE_MOUNTS.get(player.getUUID());
 
         if (mount != null && event.getEntityBeingMounted() == mount) {
+            // Entity#changeDimension dismounts every passenger (see onTravelToDimension's javadoc)
+            // before recreating the vehicle in the destination level - that dismount fires this
+            // same event, but it isn't the rider actually getting off, so it must NOT discard the
+            // mount or drop the tracking entry: onEntityJoinLevel re-points ACTIVE_MOUNTS at the
+            // freshly recreated entity once it appears (or, if the crossing fails/is cancelled for
+            // any reason and no new entity ever shows up, this stale entry simply lingers no more
+            // harmfully than the original bug this replaced).
+            if (DIMENSION_TRANSIT_MOUNTS.contains(mount.getUUID())) {
+                return;
+            }
             ACTIVE_MOUNTS.remove(player.getUUID());
             mount.discard();
+        }
+    }
+
+    // First half of the dimension-change fix (see DIMENSION_TRANSIT_MOUNTS's javadoc): fires at
+    // the very top of Entity#changeDimension, before the mount dismounts its rider or anything
+    // else happens, so this always runs before the onEntityMount dismount it's guarding against.
+    @SubscribeEvent
+    static void onTravelToDimension(EntityTravelToDimensionEvent event) {
+        if (event.getEntity() instanceof Mob mob && isManagedMount(mob)) {
+            DIMENSION_TRANSIT_MOUNTS.add(mob.getUUID());
+        }
+    }
+
+    // Second half of the dimension-change fix: the entity that just joined the destination level
+    // is a brand new Java object (not the one summon() originally created), but restoreFrom()
+    // already NBT-copied everything standard (UUID, health, attributes, tamed/variant/color
+    // state, invulnerable/persistence flags) onto it - the only things that DON'T survive that
+    // copy are our own plain Java fields that were deliberately never written to NBT
+    // (StorageMount's owner/inventory - see MountRavager's fields for why), so those need
+    // reapplying by hand here, exactly like summon() originally set them up.
+    @SubscribeEvent
+    static void onEntityJoinLevel(EntityJoinLevelEvent event) {
+        if (!(event.getEntity() instanceof Mob mob) || !DIMENSION_TRANSIT_MOUNTS.remove(mob.getUUID())) {
+            return;
+        }
+        for (Map.Entry<UUID, Mob> entry : ACTIVE_MOUNTS.entrySet()) {
+            if (!entry.getValue().getUUID().equals(mob.getUUID())) {
+                continue;
+            }
+            entry.setValue(mob);
+
+            if (mob instanceof StorageMount storageMount && event.getLevel() instanceof ServerLevel serverLevel) {
+                ServerPlayer player = serverLevel.getServer().getPlayerList().getPlayer(entry.getKey());
+                if (player != null) {
+                    storageMount.setOwner(player);
+                    // Re-read the whistle fresh (same as summon()) rather than trusting anything
+                    // captured before the crossing - the player could only have gotten here still
+                    // wearing the whistle that matches this exact mount, so kind/rarity always
+                    // resolve back to this same InventoryMountSettings.
+                    EquippedWhistle equipped = findEquipped(player);
+                    if (equipped != null && equipped.kind().settings instanceof Config.InventoryMountSettings inventorySettings) {
+                        ItemContainerContents contents =
+                                equipped.stack().getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY);
+                        storageMount.initInventory(inventorySettings.inventorySlots.slotsFor(equipped.rarity()), contents);
+                    }
+                }
+            }
+            break;
         }
     }
 

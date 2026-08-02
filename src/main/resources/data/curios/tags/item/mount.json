@@ -13,6 +13,13 @@
     "myfavoritemount:rabbit_whistle",
     "myfavoritemount:llama_whistle",
     "myfavoritemount:camel_whistle",
-    "myfavoritemount:goat_whistle"
+    "myfavoritemount:goat_whistle",
+    "myfavoritemount:pig_whistle",
+    "myfavoritemount:cow_whistle",
+    "myfavoritemount:sheep_whistle",
+    "myfavoritemount:hoglin_whistle",
+    "myfavoritemount:strider_whistle",
+    "myfavoritemount:bee_whistle",
+    "myfavoritemount:ghast_whistle"
   ]
 }

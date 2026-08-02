@@ -27,6 +27,13 @@ public class Config {
     private static final ModConfigSpec.Builder LLAMA_BUILDER = new ModConfigSpec.Builder();
     private static final ModConfigSpec.Builder CAMEL_BUILDER = new ModConfigSpec.Builder();
     private static final ModConfigSpec.Builder GOAT_BUILDER = new ModConfigSpec.Builder();
+    private static final ModConfigSpec.Builder PIG_BUILDER = new ModConfigSpec.Builder();
+    private static final ModConfigSpec.Builder COW_BUILDER = new ModConfigSpec.Builder();
+    private static final ModConfigSpec.Builder SHEEP_BUILDER = new ModConfigSpec.Builder();
+    private static final ModConfigSpec.Builder HOGLIN_BUILDER = new ModConfigSpec.Builder();
+    private static final ModConfigSpec.Builder STRIDER_BUILDER = new ModConfigSpec.Builder();
+    private static final ModConfigSpec.Builder BEE_BUILDER = new ModConfigSpec.Builder();
+    private static final ModConfigSpec.Builder GHAST_BUILDER = new ModConfigSpec.Builder();
 
     // "+10% per tier from Common" as requested: Uncommon/Rare/Epic default to 1.1/1.2/1.3.
     private static final double RARITY_UNCOMMON_DEFAULT = 1.1;
@@ -579,6 +586,31 @@ public class Config {
     // Goat is a simple mount (no storage inventory) - same wolf-like base stats, standard (1.0)
     // scale as requested.
     public static final MountSettings GOAT = defineMount(GOAT_BUILDER, 30.0, 0.3, 0.7, 1.0);
+    // Pig/Cow/Sheep are simple mounts (no storage inventory) - same wolf-like base stats, 1.2
+    // scale as requested.
+    public static final MountSettings PIG = defineMount(PIG_BUILDER, 30.0, 0.3, 0.7, 1.2);
+    public static final MountSettings COW = defineMount(COW_BUILDER, 30.0, 0.3, 0.7, 1.2);
+    public static final MountSettings SHEEP = defineMount(SHEEP_BUILDER, 30.0, 0.3, 0.7, 1.2);
+    // Hoglin carries a storage inventory (like Ravager/PolarBear/Sniffer/Panda) - same wolf-like
+    // base stats and standard (1.0) scale, since Hoglin is already a fairly large/bulky mob in
+    // vanilla (no need to inflate it further, same reasoning as Camel/Goat/Llama).
+    public static final InventoryMountSettings HOGLIN = defineInventoryMount(HOGLIN_BUILDER, 30.0, 0.3, 0.7, 1.0);
+    // Strider is a simple mount (no storage inventory) - same wolf-like base stats, standard
+    // (1.0) scale (it's already a tall mob in vanilla, same reasoning as Hoglin above).
+    public static final MountSettings STRIDER = defineMount(STRIDER_BUILDER, 30.0, 0.3, 0.7, 1.0);
+    // Bee is a simple mount (no storage inventory), 3.0 scale as requested. Speed is double the
+    // standard 0.3 (as requested - flight felt too slow), and directly usable since
+    // MountBee#getRiddenSpeed() returns this attribute raw with no water/land split to worry
+    // about. jumpStrength has no effect (Bee doesn't implement PlayerRideableJumping - it flies
+    // instead, see MountBee's class javadoc), but every mount reuses the same MountSettings shape
+    // for consistency; the attribute just doesn't exist on Bee so MountManager#summon's
+    // null-guard silently skips it.
+    public static final MountSettings BEE = defineMount(BEE_BUILDER, 30.0, 0.6, 0.7, 3.0);
+    // Ghast is a simple mount (no storage inventory), 0.5 scale as requested. Speed is double the
+    // standard 0.3 (as requested, same as Bee - flight felt too slow at the default). jumpStrength
+    // is inert (Ghast flies via its own FlyingMob#travel() override instead of jumping - see
+    // MountGhast's class javadoc).
+    public static final MountSettings GHAST = defineMount(GHAST_BUILDER, 30.0, 0.6, 0.7, 0.5);
 
     static final ModConfigSpec SPEC_COMMON = COMMON_BUILDER.build();
     static final ModConfigSpec SPEC_HORSE = HORSE_BUILDER.build();
@@ -595,4 +627,11 @@ public class Config {
     static final ModConfigSpec SPEC_LLAMA = LLAMA_BUILDER.build();
     static final ModConfigSpec SPEC_CAMEL = CAMEL_BUILDER.build();
     static final ModConfigSpec SPEC_GOAT = GOAT_BUILDER.build();
+    static final ModConfigSpec SPEC_PIG = PIG_BUILDER.build();
+    static final ModConfigSpec SPEC_COW = COW_BUILDER.build();
+    static final ModConfigSpec SPEC_SHEEP = SHEEP_BUILDER.build();
+    static final ModConfigSpec SPEC_HOGLIN = HOGLIN_BUILDER.build();
+    static final ModConfigSpec SPEC_STRIDER = STRIDER_BUILDER.build();
+    static final ModConfigSpec SPEC_BEE = BEE_BUILDER.build();
+    static final ModConfigSpec SPEC_GHAST = GHAST_BUILDER.build();
 }

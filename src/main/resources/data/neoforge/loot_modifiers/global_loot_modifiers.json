@@ -11,6 +11,11 @@
     "myfavoritemount:polar_bear_whistle_loot",
     "myfavoritemount:cat_whistle_loot",
     "myfavoritemount:rabbit_whistle_loot",
-    "myfavoritemount:camel_whistle_loot"
+    "myfavoritemount:camel_whistle_loot",
+    "myfavoritemount:pig_whistle_loot",
+    "myfavoritemount:cow_whistle_loot",
+    "myfavoritemount:sheep_whistle_loot",
+    "myfavoritemount:hoglin_whistle_loot",
+    "myfavoritemount:strider_whistle_loot"
   ]
 }

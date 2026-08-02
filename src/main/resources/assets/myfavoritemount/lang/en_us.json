@@ -29,6 +29,20 @@
   "item.myfavoritemount.camel_whistle.tooltip": "Equip in your mount slot, then press M to summon your camel. A second player can climb on behind you.",
   "item.myfavoritemount.goat_whistle": "Goat Whistle",
   "item.myfavoritemount.goat_whistle.tooltip": "Equip in your mount slot, then press M to summon your (much bigger) goat.",
+  "item.myfavoritemount.pig_whistle": "Pig Whistle",
+  "item.myfavoritemount.pig_whistle.tooltip": "Equip in your mount slot, then press M to summon your (much bigger) pig.",
+  "item.myfavoritemount.cow_whistle": "Cow Whistle",
+  "item.myfavoritemount.cow_whistle.tooltip": "Equip in your mount slot, then press M to summon your (much bigger) cow.",
+  "item.myfavoritemount.sheep_whistle": "Sheep Whistle",
+  "item.myfavoritemount.sheep_whistle.tooltip": "Equip in your mount slot, then press M to summon your (much bigger) sheep.",
+  "item.myfavoritemount.hoglin_whistle": "Hoglin Whistle",
+  "item.myfavoritemount.hoglin_whistle.tooltip": "Equip in your mount slot, then press M to summon your hoglin. While riding it, press O to open its storage.",
+  "item.myfavoritemount.strider_whistle": "Strider Whistle",
+  "item.myfavoritemount.strider_whistle.tooltip": "Equip in your mount slot, then press M to summon your strider.",
+  "item.myfavoritemount.bee_whistle": "Bee Whistle",
+  "item.myfavoritemount.bee_whistle.tooltip": "Equip in your mount slot, then press M to summon your (much bigger) bee. Fly freely - hold jump to rise, hold Ctrl to descend.",
+  "item.myfavoritemount.ghast_whistle": "Ghast Whistle",
+  "item.myfavoritemount.ghast_whistle.tooltip": "Equip in your mount slot, then press M to summon your ghast. Fly freely - hold jump to rise, hold Ctrl to descend.",
 
   "curios.identifier.mount": "Mount",
 
@@ -36,6 +50,7 @@
   "container.myfavoritemount.polar_bear_storage": "Polar Bear Storage",
   "container.myfavoritemount.sniffer_storage": "Sniffer Storage",
   "container.myfavoritemount.panda_storage": "Panda Storage",
+  "container.myfavoritemount.hoglin_storage": "Hoglin Storage",
 
   "rarity.myfavoritemount.common": "Common",
   "rarity.myfavoritemount.uncommon": "Uncommon",
@@ -44,8 +59,8 @@
 
   "key.categories.myfavoritemount": "My Favorite Mount",
   "key.myfavoritemount.summon_mount": "Summon/Dismount",
-  "key.myfavoritemount.dive": "Swim Down (while riding an axolotl or frog)",
-  "key.myfavoritemount.open_mount_inventory": "Open Mount Storage (while riding a ravager, polar bear, sniffer, or panda)",
+  "key.myfavoritemount.dive": "Swim/Fly Down (while riding an axolotl, frog, bee, or ghast)",
+  "key.myfavoritemount.open_mount_inventory": "Open Mount Storage (while riding a ravager, polar bear, sniffer, panda, or hoglin)",
 
   "message.myfavoritemount.no_whistle": "Equip a mount whistle in your Curios mount slot first!",
   "message.myfavoritemount.summoning": "Summoning in %s s...",

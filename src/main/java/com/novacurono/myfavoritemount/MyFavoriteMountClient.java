@@ -3,7 +3,9 @@ package com.novacurono.myfavoritemount;
 import org.lwjgl.glfw.GLFW;
 
 import com.novacurono.myfavoritemount.entity.MountAxolotl;
+import com.novacurono.myfavoritemount.entity.MountBee;
 import com.novacurono.myfavoritemount.entity.MountFrog;
+import com.novacurono.myfavoritemount.entity.MountGhast;
 import com.novacurono.myfavoritemount.network.OpenMountInventoryPayload;
 import com.novacurono.myfavoritemount.network.SummonMountPayload;
 
@@ -11,18 +13,25 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.entity.AxolotlRenderer;
+import net.minecraft.client.renderer.entity.BeeRenderer;
 import net.minecraft.client.renderer.entity.CamelRenderer;
 import net.minecraft.client.renderer.entity.CatRenderer;
+import net.minecraft.client.renderer.entity.CowRenderer;
 import net.minecraft.client.renderer.entity.FoxRenderer;
 import net.minecraft.client.renderer.entity.FrogRenderer;
+import net.minecraft.client.renderer.entity.GhastRenderer;
 import net.minecraft.client.renderer.entity.GoatRenderer;
+import net.minecraft.client.renderer.entity.HoglinRenderer;
 import net.minecraft.client.renderer.entity.HorseRenderer;
 import net.minecraft.client.renderer.entity.LlamaRenderer;
 import net.minecraft.client.renderer.entity.PandaRenderer;
+import net.minecraft.client.renderer.entity.PigRenderer;
 import net.minecraft.client.renderer.entity.PolarBearRenderer;
 import net.minecraft.client.renderer.entity.RabbitRenderer;
 import net.minecraft.client.renderer.entity.RavagerRenderer;
+import net.minecraft.client.renderer.entity.SheepRenderer;
 import net.minecraft.client.renderer.entity.SnifferRenderer;
+import net.minecraft.client.renderer.entity.StriderRenderer;
 import net.minecraft.client.renderer.entity.WolfRenderer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -94,6 +103,13 @@ public class MyFavoriteMountClient {
         event.registerEntityRenderer(MyFavoriteMount.MOUNT_LLAMA.get(),
                 context -> new LlamaRenderer(context, ModelLayers.LLAMA));
         event.registerEntityRenderer(MyFavoriteMount.MOUNT_GOAT.get(), GoatRenderer::new);
+        event.registerEntityRenderer(MyFavoriteMount.MOUNT_PIG.get(), PigRenderer::new);
+        event.registerEntityRenderer(MyFavoriteMount.MOUNT_COW.get(), CowRenderer::new);
+        event.registerEntityRenderer(MyFavoriteMount.MOUNT_SHEEP.get(), SheepRenderer::new);
+        event.registerEntityRenderer(MyFavoriteMount.MOUNT_HOGLIN.get(), HoglinRenderer::new);
+        event.registerEntityRenderer(MyFavoriteMount.MOUNT_STRIDER.get(), StriderRenderer::new);
+        event.registerEntityRenderer(MyFavoriteMount.MOUNT_BEE.get(), BeeRenderer::new);
+        event.registerEntityRenderer(MyFavoriteMount.MOUNT_GHAST.get(), GhastRenderer::new);
     }
 
     @SubscribeEvent
@@ -124,6 +140,12 @@ public class MyFavoriteMountClient {
         } else if (minecraft.player.getVehicle() instanceof MountFrog frog) {
             frog.setAscending(minecraft.options.keyJump.isDown());
             frog.setDescending(DIVE_KEY.isDown());
+        } else if (minecraft.player.getVehicle() instanceof MountBee bee) {
+            bee.setAscending(minecraft.options.keyJump.isDown());
+            bee.setDescending(DIVE_KEY.isDown());
+        } else if (minecraft.player.getVehicle() instanceof MountGhast ghast) {
+            ghast.setAscending(minecraft.options.keyJump.isDown());
+            ghast.setDescending(DIVE_KEY.isDown());
         }
     }
 }
