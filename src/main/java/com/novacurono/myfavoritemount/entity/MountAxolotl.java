@@ -41,7 +41,7 @@ import net.minecraft.world.phys.Vec3;
  * be "applied once" the way it is for attribute-backed stats - it has to be synced per-instance
  * instead, hence the three DATA_*_MULT accessors below (set once by MountManager on summon).
  */
-public class MountAxolotl extends Axolotl {
+public class MountAxolotl extends Axolotl implements SwimSpeedMount {
 
     private static final EntityDataAccessor<Float> DATA_LAND_SPEED_MULT =
             SynchedEntityData.defineId(MountAxolotl.class, EntityDataSerializers.FLOAT);
@@ -65,6 +65,7 @@ public class MountAxolotl extends Axolotl {
         builder.define(DATA_VERTICAL_SPEED_MULT, 1.0F);
     }
 
+    @Override
     public void setSpeedMultipliers(float landSpeedMult, float waterSpeedMult, float verticalSpeedMult) {
         this.entityData.set(DATA_LAND_SPEED_MULT, landSpeedMult);
         this.entityData.set(DATA_WATER_SPEED_MULT, waterSpeedMult);

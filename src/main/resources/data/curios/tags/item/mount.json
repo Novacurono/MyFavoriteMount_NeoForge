@@ -20,6 +20,12 @@
     "myfavoritemount:hoglin_whistle",
     "myfavoritemount:strider_whistle",
     "myfavoritemount:bee_whistle",
-    "myfavoritemount:ghast_whistle"
+    "myfavoritemount:ghast_whistle",
+    "myfavoritemount:spider_whistle",
+    "myfavoritemount:silverfish_whistle",
+    "myfavoritemount:armadillo_whistle",
+    "myfavoritemount:turtle_whistle",
+    "myfavoritemount:dolphin_whistle",
+    "myfavoritemount:pufferfish_whistle"
   ]
 }

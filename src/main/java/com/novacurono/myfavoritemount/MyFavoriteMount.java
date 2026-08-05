@@ -3,11 +3,13 @@ package com.novacurono.myfavoritemount;
 import org.slf4j.Logger;
 
 import com.mojang.logging.LogUtils;
+import com.novacurono.myfavoritemount.entity.MountArmadillo;
 import com.novacurono.myfavoritemount.entity.MountAxolotl;
 import com.novacurono.myfavoritemount.entity.MountBee;
 import com.novacurono.myfavoritemount.entity.MountCamel;
 import com.novacurono.myfavoritemount.entity.MountCat;
 import com.novacurono.myfavoritemount.entity.MountCow;
+import com.novacurono.myfavoritemount.entity.MountDolphin;
 import com.novacurono.myfavoritemount.entity.MountFox;
 import com.novacurono.myfavoritemount.entity.MountFrog;
 import com.novacurono.myfavoritemount.entity.MountGhast;
@@ -18,11 +20,15 @@ import com.novacurono.myfavoritemount.entity.MountLlama;
 import com.novacurono.myfavoritemount.entity.MountPanda;
 import com.novacurono.myfavoritemount.entity.MountPig;
 import com.novacurono.myfavoritemount.entity.MountPolarBear;
+import com.novacurono.myfavoritemount.entity.MountPufferfish;
 import com.novacurono.myfavoritemount.entity.MountRabbit;
 import com.novacurono.myfavoritemount.entity.MountRavager;
 import com.novacurono.myfavoritemount.entity.MountSheep;
+import com.novacurono.myfavoritemount.entity.MountSilverfish;
 import com.novacurono.myfavoritemount.entity.MountSniffer;
+import com.novacurono.myfavoritemount.entity.MountSpider;
 import com.novacurono.myfavoritemount.entity.MountStrider;
+import com.novacurono.myfavoritemount.entity.MountTurtle;
 import com.novacurono.myfavoritemount.entity.MountWolf;
 import com.novacurono.myfavoritemount.item.MountWhistleItem;
 import com.novacurono.myfavoritemount.loot.ModLootFunctions;
@@ -37,7 +43,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.animal.Bee;
+import net.minecraft.world.entity.animal.Dolphin;
+import net.minecraft.world.entity.animal.AbstractFish;
 import net.minecraft.world.entity.animal.Panda;
+import net.minecraft.world.entity.animal.Turtle;
 import net.minecraft.world.entity.animal.camel.Camel;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.animal.horse.Llama;
@@ -118,6 +127,18 @@ public class MyFavoriteMount {
             "bee_whistle", MountWhistleItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
     public static final DeferredItem<MountWhistleItem> GHAST_WHISTLE = ITEMS.registerItem(
             "ghast_whistle", MountWhistleItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
+    public static final DeferredItem<MountWhistleItem> SPIDER_WHISTLE = ITEMS.registerItem(
+            "spider_whistle", MountWhistleItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
+    public static final DeferredItem<MountWhistleItem> SILVERFISH_WHISTLE = ITEMS.registerItem(
+            "silverfish_whistle", MountWhistleItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
+    public static final DeferredItem<MountWhistleItem> ARMADILLO_WHISTLE = ITEMS.registerItem(
+            "armadillo_whistle", MountWhistleItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
+    public static final DeferredItem<MountWhistleItem> TURTLE_WHISTLE = ITEMS.registerItem(
+            "turtle_whistle", MountWhistleItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
+    public static final DeferredItem<MountWhistleItem> DOLPHIN_WHISTLE = ITEMS.registerItem(
+            "dolphin_whistle", MountWhistleItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
+    public static final DeferredItem<MountWhistleItem> PUFFERFISH_WHISTLE = ITEMS.registerItem(
+            "pufferfish_whistle", MountWhistleItem::new, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
 
     // Custom rideable wolf used for the (big) wolf mount; vanilla wolves have no riding controls at all.
     public static final DeferredHolder<EntityType<?>, EntityType<MountWolf>> MOUNT_WOLF = ENTITY_TYPES.register(
@@ -347,6 +368,75 @@ public class MyFavoriteMount {
                     .clientTrackingRange(10)
                     .build("myfavoritemount:mount_ghast"));
 
+    // Custom rideable spider with actual riding controls; vanilla spiders have no riding controls
+    // at all. Wall-climbing needs no extra code (see MountSpider's class javadoc). Size/eye
+    // height/seat height copied from vanilla's own EntityType.SPIDER registration; kept as
+    // MobCategory.MONSTER like vanilla, since Spider extends Monster.
+    public static final DeferredHolder<EntityType<?>, EntityType<MountSpider>> MOUNT_SPIDER = ENTITY_TYPES.register(
+            "mount_spider", () -> EntityType.Builder.of(MountSpider::new, MobCategory.MONSTER)
+                    .sized(1.4F, 0.9F)
+                    .eyeHeight(0.65F)
+                    .passengerAttachments(0.765F)
+                    .clientTrackingRange(8)
+                    .build("myfavoritemount:mount_spider"));
+
+    // Custom rideable silverfish with actual riding controls; vanilla silverfish have no riding
+    // controls at all. Size/eye height/seat height copied from vanilla's own
+    // EntityType.SILVERFISH registration; kept as MobCategory.MONSTER like vanilla.
+    public static final DeferredHolder<EntityType<?>, EntityType<MountSilverfish>> MOUNT_SILVERFISH = ENTITY_TYPES.register(
+            "mount_silverfish", () -> EntityType.Builder.of(MountSilverfish::new, MobCategory.MONSTER)
+                    .sized(0.4F, 0.3F)
+                    .eyeHeight(0.13F)
+                    .passengerAttachments(0.2375F)
+                    .clientTrackingRange(8)
+                    .build("myfavoritemount:mount_silverfish"));
+
+    // Custom rideable armadillo with actual riding controls; vanilla armadillos have no riding
+    // controls at all. Size/eye height copied from vanilla's own EntityType.ARMADILLO
+    // registration; vanilla sets no explicit passengerAttachments, so this reuses the same
+    // computed default (0, height, 0) vanilla would fall back to.
+    public static final DeferredHolder<EntityType<?>, EntityType<MountArmadillo>> MOUNT_ARMADILLO = ENTITY_TYPES.register(
+            "mount_armadillo", () -> EntityType.Builder.of(MountArmadillo::new, MobCategory.CREATURE)
+                    .sized(0.7F, 0.65F)
+                    .eyeHeight(0.26F)
+                    .clientTrackingRange(10)
+                    .build("myfavoritemount:mount_armadillo"));
+
+    // Custom rideable turtle with actual swim controls, plus land movement (kept clumsy - see
+    // Config.TURTLE); vanilla turtles have no riding controls at all. Size/seat height copied from
+    // vanilla's own EntityType.TURTLE registration.
+    public static final DeferredHolder<EntityType<?>, EntityType<MountTurtle>> MOUNT_TURTLE = ENTITY_TYPES.register(
+            "mount_turtle", () -> EntityType.Builder.of(MountTurtle::new, MobCategory.CREATURE)
+                    .sized(1.2F, 0.4F)
+                    .passengerAttachments(new Vec3(0.0, 0.55625, -0.25))
+                    .clientTrackingRange(10)
+                    .build("myfavoritemount:mount_turtle"));
+
+    // Custom rideable dolphin with actual swim controls (and next to none on land - see
+    // Config.DOLPHIN); vanilla dolphins have no riding controls at all. Size/eye height copied
+    // from vanilla's own EntityType.DOLPHIN registration; vanilla sets no explicit
+    // passengerAttachments/clientTrackingRange for it, so this reuses the same computed defaults
+    // vanilla would fall back to. Kept as MobCategory.WATER_CREATURE like vanilla, since Dolphin
+    // extends WaterAnimal.
+    public static final DeferredHolder<EntityType<?>, EntityType<MountDolphin>> MOUNT_DOLPHIN = ENTITY_TYPES.register(
+            "mount_dolphin", () -> EntityType.Builder.of(MountDolphin::new, MobCategory.WATER_CREATURE)
+                    .sized(0.9F, 0.6F)
+                    .eyeHeight(0.3F)
+                    .build("myfavoritemount:mount_dolphin"));
+
+    // Custom rideable pufferfish with actual swim controls (and next to none on land - built the
+    // same way as MountDolphin, as requested); vanilla pufferfish have no riding controls at all.
+    // Size/eye height/tracking range copied from vanilla's own EntityType.PUFFERFISH registration;
+    // the entity is always locked to its fully-inflated STATE_FULL size (see MountPufferfish's own
+    // class javadoc), so no separate size handling is needed here beyond the shared scale attribute.
+    // Kept as MobCategory.WATER_AMBIENT like vanilla, since Pufferfish extends AbstractFish.
+    public static final DeferredHolder<EntityType<?>, EntityType<MountPufferfish>> MOUNT_PUFFERFISH = ENTITY_TYPES.register(
+            "mount_pufferfish", () -> EntityType.Builder.of(MountPufferfish::new, MobCategory.WATER_AMBIENT)
+                    .sized(0.7F, 0.7F)
+                    .eyeHeight(0.455F)
+                    .clientTrackingRange(4)
+                    .build("myfavoritemount:mount_pufferfish"));
+
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MOUNT_TAB = CREATIVE_MODE_TABS.register(
             "mount_tab", () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.myfavoritemount"))
@@ -374,6 +464,12 @@ public class MyFavoriteMount {
                         output.accept(STRIDER_WHISTLE.get());
                         output.accept(BEE_WHISTLE.get());
                         output.accept(GHAST_WHISTLE.get());
+                        output.accept(SPIDER_WHISTLE.get());
+                        output.accept(SILVERFISH_WHISTLE.get());
+                        output.accept(ARMADILLO_WHISTLE.get());
+                        output.accept(TURTLE_WHISTLE.get());
+                        output.accept(DOLPHIN_WHISTLE.get());
+                        output.accept(PUFFERFISH_WHISTLE.get());
                     }).build());
 
     // The constructor for the mod class is the first code that is run when your mod is loaded.
@@ -416,6 +512,12 @@ public class MyFavoriteMount {
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC_STRIDER, "MyFavoriteMount/strider.toml");
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC_BEE, "MyFavoriteMount/bee.toml");
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC_GHAST, "MyFavoriteMount/ghast.toml");
+        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC_SPIDER, "MyFavoriteMount/spider.toml");
+        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC_SILVERFISH, "MyFavoriteMount/silverfish.toml");
+        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC_ARMADILLO, "MyFavoriteMount/armadillo.toml");
+        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC_TURTLE, "MyFavoriteMount/turtle.toml");
+        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC_DOLPHIN, "MyFavoriteMount/dolphin.toml");
+        modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC_PUFFERFISH, "MyFavoriteMount/pufferfish.toml");
     }
 
     private void registerAttributes(EntityAttributeCreationEvent event) {
@@ -445,6 +547,12 @@ public class MyFavoriteMount {
         // wrapper is needed, same as Axolotl/Panda/Frog above.
         event.put(MOUNT_BEE.get(), Bee.createAttributes().build());
         event.put(MOUNT_GHAST.get(), MountGhast.createAttributes().build());
+        event.put(MOUNT_SPIDER.get(), MountSpider.createAttributes().build());
+        event.put(MOUNT_SILVERFISH.get(), MountSilverfish.createAttributes().build());
+        event.put(MOUNT_ARMADILLO.get(), MountArmadillo.createAttributes().build());
+        event.put(MOUNT_TURTLE.get(), Turtle.createAttributes().build());
+        event.put(MOUNT_DOLPHIN.get(), Dolphin.createAttributes().build());
+        event.put(MOUNT_PUFFERFISH.get(), AbstractFish.createAttributes().build());
     }
 
     private void registerPayloads(RegisterPayloadHandlersEvent event) {

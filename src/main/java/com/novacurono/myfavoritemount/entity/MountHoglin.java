@@ -41,6 +41,19 @@ import net.neoforged.neoforge.common.CommonHooks;
  * so it can never set an attack-target memory or fire the FIGHT activity in the first place,
  * exactly like {@code MountGoat} disables its ram behaviour the same way.
  * <br>
+ * The constructor also calls {@code setImmuneToZombification(true)}. Without it, this mount
+ * visibly trembles/shakes in the Overworld: {@code Hoglin#isConverting()} - {@code
+ * !level().dimensionType().piglinSafe() && !isImmuneToZombification() && !isNoAi()} - is what
+ * {@code HoglinRenderer#isShaking()} checks each frame to decide whether to render the shake, and
+ * that's a purely client-side visual read with no connection to whether an actual conversion timer
+ * is running. Disabling {@code customServerAiStep()} above already stops the timer/transformation
+ * itself from ever completing (that logic lives inside the very method being no-op'd), but does
+ * nothing about {@code isConverting()}'s own return value, since neither of its other two
+ * conditions depend on the goal/brain tick - piglinSafe() is a per-dimension constant, and this
+ * mount never calls {@code setNoAi()}. {@code setImmuneToZombification(true)} is the one piece of
+ * that expression this class can actually flip, and it's vanilla's own intended way to permanently
+ * mark a Hoglin as unconvertable, so it stops the shake at its actual source.
+ * <br>
  * Used exclusively by MountManager for the "hoglin" mount; never spawns naturally.
  */
 public class MountHoglin extends Hoglin implements PlayerRideableJumping, StorageMount {
@@ -63,6 +76,8 @@ public class MountHoglin extends Hoglin implements PlayerRideableJumping, Storag
 
     public MountHoglin(EntityType<? extends Hoglin> entityType, Level level) {
         super(entityType, level);
+        // See the class javadoc - stops the Overworld shake visual.
+        this.setImmuneToZombification(true);
     }
 
     public static AttributeSupplier.Builder createAttributes() {

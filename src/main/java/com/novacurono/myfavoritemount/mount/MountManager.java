@@ -12,11 +12,13 @@ import java.util.function.Supplier;
 
 import com.novacurono.myfavoritemount.Config;
 import com.novacurono.myfavoritemount.MyFavoriteMount;
+import com.novacurono.myfavoritemount.entity.MountArmadillo;
 import com.novacurono.myfavoritemount.entity.MountAxolotl;
 import com.novacurono.myfavoritemount.entity.MountBee;
 import com.novacurono.myfavoritemount.entity.MountCamel;
 import com.novacurono.myfavoritemount.entity.MountCat;
 import com.novacurono.myfavoritemount.entity.MountCow;
+import com.novacurono.myfavoritemount.entity.MountDolphin;
 import com.novacurono.myfavoritemount.entity.MountFox;
 import com.novacurono.myfavoritemount.entity.MountFrog;
 import com.novacurono.myfavoritemount.entity.MountGhast;
@@ -27,13 +29,18 @@ import com.novacurono.myfavoritemount.entity.MountLlama;
 import com.novacurono.myfavoritemount.entity.MountPanda;
 import com.novacurono.myfavoritemount.entity.MountPig;
 import com.novacurono.myfavoritemount.entity.MountPolarBear;
+import com.novacurono.myfavoritemount.entity.MountPufferfish;
 import com.novacurono.myfavoritemount.entity.MountRabbit;
 import com.novacurono.myfavoritemount.entity.MountRavager;
 import com.novacurono.myfavoritemount.entity.MountSheep;
+import com.novacurono.myfavoritemount.entity.MountSilverfish;
 import com.novacurono.myfavoritemount.entity.MountSniffer;
+import com.novacurono.myfavoritemount.entity.MountSpider;
 import com.novacurono.myfavoritemount.entity.MountStrider;
+import com.novacurono.myfavoritemount.entity.MountTurtle;
 import com.novacurono.myfavoritemount.entity.MountWolf;
 import com.novacurono.myfavoritemount.entity.StorageMount;
+import com.novacurono.myfavoritemount.entity.SwimSpeedMount;
 import com.novacurono.myfavoritemount.rarity.ModDataComponents;
 import com.novacurono.myfavoritemount.rarity.MountRarity;
 
@@ -103,7 +110,13 @@ public class MountManager {
         HOGLIN(MyFavoriteMount.HOGLIN_WHISTLE, Config.HOGLIN, MountManager::createHoglin),
         STRIDER(MyFavoriteMount.STRIDER_WHISTLE, Config.STRIDER, MountManager::createStrider),
         BEE(MyFavoriteMount.BEE_WHISTLE, Config.BEE, MountManager::createBee),
-        GHAST(MyFavoriteMount.GHAST_WHISTLE, Config.GHAST, MountManager::createGhast);
+        GHAST(MyFavoriteMount.GHAST_WHISTLE, Config.GHAST, MountManager::createGhast),
+        SPIDER(MyFavoriteMount.SPIDER_WHISTLE, Config.SPIDER, MountManager::createSpider),
+        SILVERFISH(MyFavoriteMount.SILVERFISH_WHISTLE, Config.SILVERFISH, MountManager::createSilverfish),
+        ARMADILLO(MyFavoriteMount.ARMADILLO_WHISTLE, Config.ARMADILLO, MountManager::createArmadillo),
+        TURTLE(MyFavoriteMount.TURTLE_WHISTLE, Config.TURTLE, MountManager::createTurtle),
+        DOLPHIN(MyFavoriteMount.DOLPHIN_WHISTLE, Config.DOLPHIN, MountManager::createDolphin),
+        PUFFERFISH(MyFavoriteMount.PUFFERFISH_WHISTLE, Config.PUFFERFISH, MountManager::createPufferfish);
 
         private final Supplier<? extends Item> item;
         private final Config.CommonMountSettings settings;
@@ -244,9 +257,15 @@ public class MountManager {
             if (mount instanceof MountRavager mountRavager) {
                 mountRavager.setConfiguredSpeed((float) speedValue);
             }
-            storageMount.setOwner(player);
-            ItemContainerContents contents = whistleStack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY);
-            storageMount.initInventory(inventorySettings.inventorySlots.slotsFor(rarity), contents);
+            // Skipping setOwner()/initInventory() entirely when disabled leaves the whistle's
+            // CONTAINER component (the actual source of truth) untouched - contents aren't lost,
+            // just inaccessible until this setting is turned back on. openStorage() below has its
+            // own matching check so the O key can't reach it either while this is false.
+            if (Config.SHARED.enableInventories.get()) {
+                storageMount.setOwner(player);
+                ItemContainerContents contents = whistleStack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY);
+                storageMount.initInventory(inventorySettings.inventorySlots.slotsFor(rarity), contents);
+            }
         } else if (settings instanceof Config.MountSettings mountSettings) {
             AttributeInstance speed = mount.getAttribute(Attributes.MOVEMENT_SPEED);
             if (speed != null) {
@@ -272,8 +291,8 @@ public class MountManager {
                         (float) frogSettings.waterSpeedRarity.multiplierFor(rarity),
                         (float) frogSettings.verticalSpeedRarity.multiplierFor(rarity));
             }
-        } else if (settings instanceof Config.AxolotlSettings axolotlSettings && mount instanceof MountAxolotl mountAxolotl) {
-            mountAxolotl.setSpeedMultipliers(
+        } else if (settings instanceof Config.AxolotlSettings axolotlSettings && mount instanceof SwimSpeedMount swimSpeedMount) {
+            swimSpeedMount.setSpeedMultipliers(
                     (float) axolotlSettings.landSpeedRarity.multiplierFor(rarity),
                     (float) axolotlSettings.waterSpeedRarity.multiplierFor(rarity),
                     (float) axolotlSettings.verticalSpeedRarity.multiplierFor(rarity));
@@ -515,6 +534,51 @@ public class MountManager {
         return MyFavoriteMount.MOUNT_GHAST.get().create(level);
     }
 
+    private static MountSpider createSpider(ServerLevel level, ServerPlayer player) {
+        // Spider isn't an AgeableMob (no baby variant), so there's no setAge(0) call here unlike
+        // the other ground mounts.
+        return MyFavoriteMount.MOUNT_SPIDER.get().create(level);
+    }
+
+    private static MountSilverfish createSilverfish(ServerLevel level, ServerPlayer player) {
+        // Silverfish isn't an AgeableMob (no baby variant), so there's no setAge(0) call here
+        // unlike the other ground mounts.
+        return MyFavoriteMount.MOUNT_SILVERFISH.get().create(level);
+    }
+
+    private static MountArmadillo createArmadillo(ServerLevel level, ServerPlayer player) {
+        MountArmadillo armadillo = MyFavoriteMount.MOUNT_ARMADILLO.get().create(level);
+
+        if (armadillo == null) {
+            return null;
+        }
+        armadillo.setAge(0);
+        return armadillo;
+    }
+
+    private static MountTurtle createTurtle(ServerLevel level, ServerPlayer player) {
+        MountTurtle turtle = MyFavoriteMount.MOUNT_TURTLE.get().create(level);
+
+        if (turtle == null) {
+            return null;
+        }
+        turtle.setAge(0);
+        return turtle;
+    }
+
+    private static MountDolphin createDolphin(ServerLevel level, ServerPlayer player) {
+        // Dolphin isn't an AgeableMob (no baby variant), so there's no setAge(0) call here unlike
+        // the other ground/swim mounts.
+        return MyFavoriteMount.MOUNT_DOLPHIN.get().create(level);
+    }
+
+    private static MountPufferfish createPufferfish(ServerLevel level, ServerPlayer player) {
+        // Pufferfish isn't an AgeableMob (no baby variant), so there's no setAge(0) call here
+        // unlike the other ground/swim mounts. Puff state is locked to STATE_FULL inside
+        // MountPufferfish's own constructor, not here.
+        return MyFavoriteMount.MOUNT_PUFFERFISH.get().create(level);
+    }
+
     private static void dismissTrackedMount(ServerPlayer player) {
         Mob existing = ACTIVE_MOUNTS.remove(player.getUUID());
 
@@ -584,7 +648,7 @@ public class MountManager {
     public static void openStorage(ServerPlayer player) {
         Mob mount = ACTIVE_MOUNTS.get(player.getUUID());
 
-        if (mount instanceof StorageMount storageMount) {
+        if (mount instanceof StorageMount storageMount && Config.SHARED.enableInventories.get()) {
             storageMount.openInventoryMenu(player);
         }
     }
@@ -628,6 +692,17 @@ public class MountManager {
     @SubscribeEvent
     static void onIncomingDamage(LivingIncomingDamageEvent event) {
         if (event.getSource().is(DamageTypeTags.IS_FALL) && isManagedMount(event.getEntity().getVehicle())) {
+            event.setCanceled(true);
+        }
+        // Pufferfish mounts are permanently locked to their fully-inflated STATE_FULL (see
+        // MountPufferfish's class javadoc), so vanilla's sting-on-touch poison damage
+        // (Pufferfish#touch/#playerTouch - both private, unreachable from a subclass override)
+        // would otherwise fire against every mob and player that gets near it, constantly, since
+        // getPuffState() > 0 never becomes false. Both routes deal damage via
+        // damageSources().mobAttack(this) and only apply their poison MobEffect if hurt() actually
+        // returns true, so cancelling the damage here suppresses the sting entirely - mob and
+        // player alike - without having to touch Pufferfish's own private methods at all.
+        if (event.getSource().getEntity() instanceof MountPufferfish) {
             event.setCanceled(true);
         }
     }

@@ -43,6 +43,18 @@
   "item.myfavoritemount.bee_whistle.tooltip": "Equip in your mount slot, then press M to summon your (much bigger) bee. Fly freely - hold jump to rise, hold Ctrl to descend.",
   "item.myfavoritemount.ghast_whistle": "Ghast Whistle",
   "item.myfavoritemount.ghast_whistle.tooltip": "Equip in your mount slot, then press M to summon your ghast. Fly freely - hold jump to rise, hold Ctrl to descend.",
+  "item.myfavoritemount.spider_whistle": "Spider Whistle",
+  "item.myfavoritemount.spider_whistle.tooltip": "Equip in your mount slot, then press M to summon your spider. It can climb walls.",
+  "item.myfavoritemount.silverfish_whistle": "Silverfish Whistle",
+  "item.myfavoritemount.silverfish_whistle.tooltip": "Equip in your mount slot, then press M to summon your (much bigger) silverfish.",
+  "item.myfavoritemount.armadillo_whistle": "Armadillo Whistle",
+  "item.myfavoritemount.armadillo_whistle.tooltip": "Equip in your mount slot, then press M to summon your (much bigger) armadillo.",
+  "item.myfavoritemount.turtle_whistle": "Turtle Whistle",
+  "item.myfavoritemount.turtle_whistle.tooltip": "Equip in your mount slot, then press M to summon your turtle. Hold jump to swim up, hold Ctrl to swim down. Slow and clumsy on land, at home in water.",
+  "item.myfavoritemount.dolphin_whistle": "Dolphin Whistle",
+  "item.myfavoritemount.dolphin_whistle.tooltip": "Equip in your mount slot, then press M to summon your dolphin. Hold jump to swim up, hold Ctrl to swim down. A fast swimmer, but nearly useless on land.",
+  "item.myfavoritemount.pufferfish_whistle": "Pufferfish Whistle",
+  "item.myfavoritemount.pufferfish_whistle.tooltip": "Equip in your mount slot, then press M to summon your (much bigger) pufferfish, always fully puffed up. Hold jump to swim up, hold Ctrl to swim down. A purely aquatic mount, nearly useless on land.",
 
   "curios.identifier.mount": "Mount",
 
@@ -59,7 +71,7 @@
 
   "key.categories.myfavoritemount": "My Favorite Mount",
   "key.myfavoritemount.summon_mount": "Summon/Dismount",
-  "key.myfavoritemount.dive": "Swim/Fly Down (while riding an axolotl, frog, bee, or ghast)",
+  "key.myfavoritemount.dive": "Swim/Fly Down (while riding an axolotl, frog, bee, ghast, turtle, dolphin, or pufferfish)",
   "key.myfavoritemount.open_mount_inventory": "Open Mount Storage (while riding a ravager, polar bear, sniffer, panda, or hoglin)",
 
   "message.myfavoritemount.no_whistle": "Equip a mount whistle in your Curios mount slot first!",
@@ -71,6 +83,7 @@
   "myfavoritemount.configuration.summonDelaySeconds": "Summon Delay (seconds, applies to every mount)",
   "myfavoritemount.configuration.invulnerable": "Invulnerable (applies to every mount)",
   "myfavoritemount.configuration.showWelcomeMessage": "Show Welcome Message On Join",
+  "myfavoritemount.configuration.enableInventories": "Enable Mount Storage Inventories (applies to every mount)",
   "myfavoritemount.configuration.health": "Max Health",
   "myfavoritemount.configuration.speed": "Movement Speed",
   "myfavoritemount.configuration.jumpStrength": "Jump Strength",

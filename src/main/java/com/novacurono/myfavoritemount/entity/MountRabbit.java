@@ -33,13 +33,33 @@ import net.neoforged.neoforge.common.CommonHooks;
  * {@code setVariant(Variant.EVIL)}, so the killer-bunny attack goals (registered imperatively
  * inside {@code setVariant()}, not {@code registerGoals()}) are never added in the first place.
  * <br>
+ * {@code tickRidden()} periodically triggers a small automatic hop (reusing vanilla
+ * {@code Rabbit#startJumping()}/{@code #getJumpPower()} unmodified) whenever the rider is actively
+ * steering it and it's on the ground - {@code RabbitModel#setupAnim()} poses the legs purely from
+ * {@code entity.getJumpCompletion()} (the {@code jumpTicks}/{@code jumpDuration} hop-progress
+ * counter {@code startJumping()} resets) and never reads {@code limbSwing}/{@code limbSwingAmount}
+ * at all, unlike every walking quadruped model - so without this, a ridden rabbit's legs would
+ * stay frozen in their idle pose and it would visibly slide across the ground instead of hopping,
+ * regardless of how fast it's actually moving. This only layers a periodic vertical bounce (and
+ * the pose animation that comes with it) on top of the normal continuous horizontal travel() this
+ * mount already had - it doesn't change movement speed/feel, just how it reads visually while
+ * moving. {@link #HOP_COOLDOWN_TICKS} matches {@code Rabbit}'s own default
+ * {@code jumpDelayTicks} pacing (10 ticks between hops at a normal, non-panicked pace), and this
+ * mechanism is independent of - and takes a back seat to, in any given tick - the separate charged
+ * jump-key mechanic below.
+ * <br>
  * Used exclusively by MountManager for the "rabbit" mount; never spawns naturally.
  */
 public class MountRabbit extends Rabbit implements PlayerRideableJumping {
 
+    // See the class javadoc's tickRidden() paragraph. Started at 10 (vanilla Rabbit's own default
+    // jumpDelayTicks pacing), lowered to 4 for noticeably more frequent hops, as requested.
+    private static final int HOP_COOLDOWN_TICKS = 4;
+
     private boolean isJumping;
     private float playerJumpPendingScale;
     private double jumpOriginY = Double.NaN;
+    private int hopCooldownTicks;
 
     public MountRabbit(EntityType<? extends Rabbit> entityType, Level level) {
         super(entityType, level);
@@ -80,6 +100,18 @@ public class MountRabbit extends Rabbit implements PlayerRideableJumping {
                 this.isJumping = true;
                 this.hasImpulse = true;
                 CommonHooks.onLivingJump(this);
+            } else if (this.hopCooldownTicks > 0) {
+                this.hopCooldownTicks--;
+            } else if (Math.abs(travelVector.x) > 1.0E-5 || Math.abs(travelVector.z) > 1.0E-5) {
+                // See the class javadoc - a small automatic locomotion hop, layered on top of the
+                // normal continuous travel() this mount already had, purely so RabbitModel's
+                // jump-driven pose animation actually plays while it moves.
+                this.startJumping();
+                Vec3 delta = this.getDeltaMovement();
+                this.setDeltaMovement(delta.x, this.getJumpPower(), delta.z);
+                this.hasImpulse = true;
+                CommonHooks.onLivingJump(this);
+                this.hopCooldownTicks = HOP_COOLDOWN_TICKS;
             }
             this.playerJumpPendingScale = 0.0F;
         }

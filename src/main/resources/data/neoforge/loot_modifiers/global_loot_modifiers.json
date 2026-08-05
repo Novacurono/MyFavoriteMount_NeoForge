@@ -16,6 +16,11 @@
     "myfavoritemount:cow_whistle_loot",
     "myfavoritemount:sheep_whistle_loot",
     "myfavoritemount:hoglin_whistle_loot",
-    "myfavoritemount:strider_whistle_loot"
+    "myfavoritemount:strider_whistle_loot",
+    "myfavoritemount:ghast_whistle_loot",
+    "myfavoritemount:spider_whistle_loot",
+    "myfavoritemount:silverfish_whistle_loot",
+    "myfavoritemount:dolphin_whistle_loot",
+    "myfavoritemount:pufferfish_whistle_loot"
   ]
 }

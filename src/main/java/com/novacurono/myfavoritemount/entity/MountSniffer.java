@@ -41,9 +41,19 @@ import net.neoforged.neoforge.common.CommonHooks;
  * the same reason (autonomous behaviour fighting the rider's own input, and the Sniffer's digging
  * pose shrinking its own hitbox mid-ride).
  * <br>
+ * {@code updateWalkAnimation()} is overridden for the same reason and by the same mechanism as
+ * {@code MountArmadillo}'s own override - see its class javadoc for the full explanation.
+ * {@code SnifferAnimation.SNIFFER_WALK} has the identical kind of body-rotation keyframe channel
+ * (±2.5° here, vs. the armadillo's ±6.89°) driven by {@code SnifferModel}'s own
+ * {@code animateWalk(..., 9.0F, 100.0F)} call - a lower {@code maxAnimationSpeed} (9.0 vs. 16.5)
+ * than the armadillo's, so a correspondingly milder {@link #WALK_ANIMATION_DAMPENING}.
+ * <br>
  * Used exclusively by MountManager for the "sniffer" mount; never spawns naturally.
  */
 public class MountSniffer extends Sniffer implements PlayerRideableJumping, StorageMount {
+
+    // See the class javadoc's updateWalkAnimation() paragraph.
+    private static final float WALK_ANIMATION_DAMPENING = 0.09F;
 
     private boolean isJumping;
     private float playerJumpPendingScale;
@@ -128,6 +138,12 @@ public class MountSniffer extends Sniffer implements PlayerRideableJumping, Stor
     protected void customServerAiStep() {
         // Deliberately not calling super - see the class javadoc for why the vanilla Brain AI
         // (digging for seeds, scenting, wandering) must never run on this managed mount.
+    }
+
+    // See the class javadoc.
+    @Override
+    protected void updateWalkAnimation(float partialTick) {
+        super.updateWalkAnimation(partialTick * WALK_ANIMATION_DAMPENING);
     }
 
     @Nullable
