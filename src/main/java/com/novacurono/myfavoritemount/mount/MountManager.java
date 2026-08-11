@@ -89,6 +89,15 @@ import top.theillusivec4.curios.api.event.CurioChangeEvent;
 @EventBusSubscriber(modid = MyFavoriteMount.MODID)
 public class MountManager {
 
+    // The identifier of the Curios slot every whistle is worn in (see
+    // data/myfavoritemount/curios/slots/mount.json). Shared with MountWhistleItem#canEquip, which
+    // is what actually stops a whistle from being placed in any OTHER curio slot in the first
+    // place (that slot's own JSON defines no "validators", so without that check Curios would
+    // happily accept a whistle in any curio slot at all, from any mod) - findEquipped()/
+    // onCurioChange() below only ever look at this specific slot as a second line of defense, not
+    // the first.
+    private static final String MOUNT_SLOT_ID = "mount";
+
     private enum MountKind {
         HORSE(MyFavoriteMount.HORSE_WHISTLE, Config.HORSE, MountManager::createHorse),
         WOLF(MyFavoriteMount.WOLF_WHISTLE, Config.WOLF, MountManager::createWolf),
@@ -199,15 +208,24 @@ public class MountManager {
         }
     }
 
+    // Looks only at the "mount" slot specifically (via findCurios(String...), which returns every
+    // item actually equipped in slots with that identifier) instead of the old findFirstCurio(Item)
+    // per mount kind, which searched every curio slot the player has, from any mod. That meant a
+    // whistle sitting in some unrelated slot (see MountWhistleItem#canEquip's javadoc for how that
+    // could happen before this class also started checking the slot specifically) could still be
+    // "found" and summoned from there, even though onCurioChange() below would never notice it
+    // being unequipped afterward (it only ever watched the "mount" identifier) - leaving the mount
+    // permanently stuck summoned. Scoping the lookup here to the same slot onCurioChange() watches
+    // keeps both sides of this consistent.
     private static EquippedWhistle findEquipped(ServerPlayer player) {
         return CuriosApi.getCuriosInventory(player).map(handler -> {
-            for (MountKind kind : MountKind.values()) {
-                ItemStack stack = handler.findFirstCurio(kind.item.get())
-                        .map(SlotResult::stack)
-                        .orElse(ItemStack.EMPTY);
-                if (!stack.isEmpty()) {
-                    MountRarity rarity = stack.getOrDefault(ModDataComponents.MOUNT_RARITY.get(), MountRarity.COMMON);
-                    return new EquippedWhistle(kind, rarity, stack);
+            for (SlotResult result : handler.findCurios(MOUNT_SLOT_ID)) {
+                ItemStack stack = result.stack();
+                for (MountKind kind : MountKind.values()) {
+                    if (stack.is(kind.item.get())) {
+                        MountRarity rarity = stack.getOrDefault(ModDataComponents.MOUNT_RARITY.get(), MountRarity.COMMON);
+                        return new EquippedWhistle(kind, rarity, stack);
+                    }
                 }
             }
             return null;
@@ -596,13 +614,24 @@ public class MountManager {
     // so a change made while riding always lands on whatever whistle is actually equipped right
     // now, then writes through Curios' own mutator so its sync/change hooks fire. Shared by every
     // StorageMount kind - each just passes its own whistle item.
+    // <br>
+    // Scoped to the "mount" slot specifically (see findEquipped()'s own javadoc for why) - this
+    // used to be handler.findFirstCurio(whistleItem), searching every curio slot the player has.
+    // That mattered here specifically: if a player ever had a second copy of the same whistle
+    // sitting in some unrelated slot (from any mod) while a different copy was the one actually
+    // worn in "mount" and driving the active mount, the unscoped search could silently write this
+    // inventory update onto the WRONG stack.
     public static void writeStorageInventory(ServerPlayer player, Item whistleItem, SimpleContainer inventory) {
-        CuriosApi.getCuriosInventory(player).ifPresent(handler ->
-                handler.findFirstCurio(whistleItem).ifPresent(slotResult -> {
+        CuriosApi.getCuriosInventory(player).ifPresent(handler -> {
+            for (SlotResult slotResult : handler.findCurios(MOUNT_SLOT_ID)) {
+                if (slotResult.stack().is(whistleItem)) {
                     ItemStack stack = slotResult.stack();
                     stack.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(inventory.getItems()));
                     handler.setEquippedCurio(slotResult.slotContext().identifier(), slotResult.slotContext().index(), stack);
-                }));
+                    break;
+                }
+            }
+        });
     }
 
     // Managed mounts are fully controlled by the mod (saddle/taming/attributes are all set on
@@ -821,7 +850,7 @@ public class MountManager {
     // real change".
     @SubscribeEvent
     static void onCurioChange(CurioChangeEvent event) {
-        if (!"mount".equals(event.getIdentifier()) || event.getFrom().isEmpty()) {
+        if (!MOUNT_SLOT_ID.equals(event.getIdentifier()) || event.getFrom().isEmpty()) {
             return;
         }
         if (!event.getTo().isEmpty()) {

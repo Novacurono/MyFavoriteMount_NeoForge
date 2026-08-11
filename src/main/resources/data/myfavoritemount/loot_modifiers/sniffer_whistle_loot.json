@@ -1,7 +1,0 @@
-{
-  "type": "neoforge:add_table",
-  "conditions": [
-    { "condition": "neoforge:loot_table_id", "loot_table_id": "minecraft:gameplay/sniffer_digging" }
-  ],
-  "table": "myfavoritemount:inject/sniffer_whistle"
-}

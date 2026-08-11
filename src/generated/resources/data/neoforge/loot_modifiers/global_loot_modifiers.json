@@ -1,0 +1,26 @@
+{
+  "entries": [
+    "myfavoritemount:axolotl_whistle_loot",
+    "myfavoritemount:camel_whistle_loot",
+    "myfavoritemount:cat_whistle_loot",
+    "myfavoritemount:cow_whistle_loot",
+    "myfavoritemount:dolphin_whistle_loot",
+    "myfavoritemount:frog_whistle_loot",
+    "myfavoritemount:ghast_whistle_loot",
+    "myfavoritemount:hoglin_whistle_loot",
+    "myfavoritemount:horse_whistle_loot",
+    "myfavoritemount:panda_whistle_loot",
+    "myfavoritemount:pig_whistle_loot",
+    "myfavoritemount:polar_bear_whistle_loot",
+    "myfavoritemount:pufferfish_whistle_loot",
+    "myfavoritemount:rabbit_whistle_loot",
+    "myfavoritemount:ravager_whistle_loot",
+    "myfavoritemount:sheep_whistle_loot",
+    "myfavoritemount:silverfish_whistle_loot",
+    "myfavoritemount:sniffer_whistle_loot",
+    "myfavoritemount:spider_whistle_loot",
+    "myfavoritemount:strider_whistle_loot",
+    "myfavoritemount:wolf_whistle_loot"
+  ],
+  "replace": false
+}
